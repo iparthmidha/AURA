@@ -12,6 +12,7 @@ It is inspired by the interaction philosophy of assistants such as JARVIS, but i
 * **Completed:**
   * Product requirements ([PRD.md](file:///c:/projects/AURA/PRD.md))
   * Visual design-language specification ([DESIGN.md](file:///c:/projects/AURA/DESIGN.md))
+  * Approved V1 tech stack ([TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md))
   * AI-agent engineering rules ([AGENTS.md](file:///c:/projects/AURA/AGENTS.md))
   * Human-facing project documentation ([README.md](file:///c:/projects/AURA/README.md))
 * **Not Yet Implemented:**
@@ -118,10 +119,11 @@ The following diagram illustrates the conceptual processing pipeline for user re
 
 ## Project Documentation
 
-The project is governed by four core specification documents:
+The project is governed by five core specification documents:
 
 * **[PRD.md](file:///c:/projects/AURA/PRD.md):** The product source of truth defining behavior, scope, permissions, safety model, and acceptance criteria.
 * **[DESIGN.md](file:///c:/projects/AURA/DESIGN.md):** The visual design-language source of truth. It defines color tokens, typography, spacing, and interaction styling derived from Apple design analysis, adapted specifically for a native Windows desktop assistant (not an ecommerce website clone).
+* **[TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md):** The approved technology source of truth defining locked programming runtimes, desktop frameworks, ML engines, and automation libraries.
 * **[AGENTS.md](file:///c:/projects/AURA/AGENTS.md):** The permanent engineering rulebook governing how AI coding agents must plan, inspect, implement, test, and report changes.
 * **[README.md](file:///c:/projects/AURA/README.md):** The human-facing project overview and future setup documentation.
 
@@ -148,10 +150,9 @@ AI-assisted coding is permitted, provided all generated code is:
 
 ## Target Platform
 
-* **Operating System:** Windows 11 (64-bit)
+* **Operating System:** Windows 11 (64-bit / x64)
 * **Environment:** Native Windows desktop application
-
-No specific programming language, GUI framework, AI provider, local model, STT engine, TTS engine, database, or automation library has been locked yet. These choices remain open technical implementation decisions.
+* **Approved Technology Baseline:** Defined in [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md) (Python 3.12, `uv`, PySide6/QML, `sounddevice`, Silero VAD, `faster-whisper`, `llama.cpp`, Qwen3-TTS, Playwright, SQLite).
 
 ---
 
@@ -194,19 +195,19 @@ The following capabilities are explicitly out of scope for the initial V1 releas
 
 ## Technical Decisions Still Open
 
-In accordance with [PRD.md](file:///c:/projects/AURA/PRD.md), the following technical decisions remain intentionally uncommitted and will be evaluated during subsequent benchmarking phases:
+### Locked Technology Stack
+The foundational runtimes, frameworks, and engines are permanently locked in [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md).
 
-* Programming language and runtime architecture
-* Desktop GUI framework
-* Speech-to-text (STT) engine
-* Local language model (LLM) selection and quantization format
-* Primary cloud AI reasoning provider
-* Text-to-speech (TTS) engine and acoustic voice model
-* Browser automation driver/technology
-* Windows UI automation framework
-* Local embedded database/persistence technology
+### Benchmark / Configuration Decisions Still Open
+The following model checkpoints and hardware-tuning parameters remain intentionally open and will be evaluated empirically during implementation:
+
+* Exact `faster-whisper` STT model checkpoint and latency tuning
+* Exact local LLM model weights, GGUF quantization format, and context window size
+* Local LLM GPU offload layer allocation
+* Exact Qwen3-TTS checkpoint and voice profile
+* Initial default Cloud AI reasoning provider
+* Silero VAD sensitivity and WebRTC AEC3 preprocessing thresholds
 * Default global keyboard shortcuts
-* Packaging and installer framework
 
 ---
 

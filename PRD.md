@@ -513,12 +513,10 @@ The dedicated Settings panel allows configuration of:
 ---
 
 ## 34. Open Technical Decisions
-The following implementation decisions are intentionally uncommitted and will be benchmarked and finalized during subsequent technical architecture phases:
-1. **Local LLM Engine & Weights:** Selection of the exact quantized local language model and inference runtime (to be benchmarked for latency and accuracy on target hardware).
-2. **Cloud AI Provider & Fallback:** Selection of the default primary cloud reasoning provider (e.g., Gemini 1.5/2.0, OpenAI, Anthropic).
-3. **Speech-to-Text (STT) Engine:** Selection of the local low-latency streaming STT implementation.
-4. **Text-to-Speech (TTS) Engine:** Selection of the local masculine JARVIS-style acoustic voice model and synthesis engine.
-5. **Computer Control & UI Automation Framework:** Selection of the low-level Windows API wrapper and UI automation library.
-6. **Browser Automation Engine:** Selection of the browser control driver/protocol.
-7. **Local Structured Database:** Selection of the local embedded storage engine for structured memory, settings, and audit logs.
-8. **Default Global Keyboard Shortcuts:** Final key combinations for assistant toggle and Emergency Stop.
+The foundational technology stack is governed by [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md). The following specific model checkpoints, runtime configurations, and hardware parameters remain intentionally benchmark-dependent and will be empirically evaluated during implementation:
+1. **Local Speech-to-Text (STT) Model:** Selection of the exact `faster-whisper` model checkpoint and transcription latency parameters on target hardware.
+2. **Local LLM Checkpoint & Quantization:** Selection of the exact model weights, GGUF quantization format (e.g., Q4_K_M, Q5_K_M), context window size, and GPU offload allocation for `llama-server`.
+3. **Local Text-to-Speech (TTS) Voice:** Selection of the exact Qwen3-TTS checkpoint and acoustic voice profile matching AURA's masculine JARVIS persona.
+4. **Primary Cloud AI Provider:** Initial default cloud reasoning provider adapter (e.g., Gemini, OpenAI).
+5. **VAD & Audio Thresholds:** Sensitivity and chunking parameters for Silero VAD and WebRTC AEC3 preprocessing.
+6. **Default Global Keyboard Shortcuts:** Final key combinations for assistant toggle and Emergency Stop.
