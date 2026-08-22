@@ -1,0 +1,223 @@
+# AURA
+
+AURA is a planned native Windows 11 voice-first AI assistant designed to provide conversational intelligence, controlled computer interaction, local-first processing, and safe multi-step automation.
+
+It is inspired by the interaction philosophy of assistants such as JARVIS, but is intended to be a real practical Windows desktop application rather than a fictional recreation.
+
+---
+
+## Project Status
+
+* **Current Phase:** Specification / Pre-Implementation
+* **Completed:**
+  * Product requirements ([PRD.md](file:///c:/projects/AURA/PRD.md))
+  * Visual design-language specification ([DESIGN.md](file:///c:/projects/AURA/DESIGN.md))
+  * AI-agent engineering rules ([AGENTS.md](file:///c:/projects/AURA/AGENTS.md))
+  * Human-facing project documentation ([README.md](file:///c:/projects/AURA/README.md))
+* **Not Yet Implemented:**
+  * Application runtime
+  * Voice input & capture
+  * Speech-to-text (STT)
+  * AI model routing & provider integrations
+  * Text-to-speech (TTS)
+  * Computer & UI automation
+  * Structured memory storage
+  * Browser automation
+  * System tools
+  * Windows installer & packaging
+  * Other runtime functionality
+
+Currently implemented application functionality: **None**. Only the foundational specification documents exist.
+
+---
+
+## Product Vision
+
+AURA is planned to eventually:
+* Operate as a native Windows 11 desktop assistant.
+* Use voice as the sole conversational and prompt input mechanism.
+* Support an explicit ACTIVE / INACTIVE master state for complete privacy control.
+* Understand English, Hinglish, colloquialisms, and casual speech.
+* Provide concise, professional, calm spoken responses.
+* Perform controlled Windows actions across applications, files, and system settings.
+* Use deterministic, registered tools for direct operating system actions.
+* Support a hybrid intelligence strategy combining local and cloud AI models.
+* Maintain utility offline for local system tasks and reasoning.
+* Execute multi-step tasks across safe intermediate steps.
+* Maintain structured semantic long-term memory locally.
+* Support temporary, task-scoped screen awareness on demand.
+* Require physical on-screen user confirmation for risky, destructive, or financial actions.
+* Maintain a persistent local action audit log.
+* Provide an immediate Emergency STOP mechanism via voice and global keyboard shortcut.
+
+---
+
+## Core Principles
+
+### Voice First
+Voice is the exclusive input method for conversational queries and commands. There is no standard text-chat canvas.
+
+### Local First
+Local execution is preferred whenever technically feasible to ensure low latency, privacy, and offline resilience.
+
+### Privacy by State
+When INACTIVE, microphone access is completely severed, with zero voice capture, zero wake-word listening, and zero passive monitoring.
+
+### Tool First
+Operating system actions are executed via constrained, registered, and validated tools rather than granting arbitrary system access to AI models.
+
+### Permission Aware
+Permissions to access data, process data, transmit data externally, and perform actions are strictly separated.
+
+### Safe Automation
+Risky, destructive, financial, or irreversible actions require mandatory physical on-screen user confirmation. Spoken confirmation alone is not permitted for sensitive actions.
+
+### Honest Execution
+AURA verifies the outcome of actions whenever possible and reports failures or uncertainties honestly without fabricating success.
+
+### Extensible
+The architecture is designed so that AI providers, local models, voice engines, system tools, and third-party integrations remain modular and replaceable.
+
+---
+
+## Planned Interaction Model
+
+The following diagram illustrates the conceptual processing pipeline for user requests. This represents the planned design and is not an implemented architecture:
+
+```
+ User Voice Input
+        ↓
+ Speech Understanding (STT)
+        ↓
+ Intent Routing & Reasoning
+        ↓
+ Tool Execution or AI Synthesis
+        ↓
+ Action Execution / Answer Generation
+        ↓
+ Post-Action Verification
+        ↓
+ Spoken Voice Response (TTS)
+```
+
+---
+
+## Safety & Privacy
+
+* **Hardware Isolation:** Microphone access is completely closed while INACTIVE.
+* **No Audio Persistence:** Raw voice audio streams are never saved to disk.
+* **No Transcript Persistence:** Verbatim conversation transcript logs are never stored persistently.
+* **Local Structured Memory:** Long-term memory stores only extracted semantic facts and user preferences locally.
+* **Secret Exclusion:** Passwords, OTPs, authentication tokens, payment details, and private keys are strictly excluded from memory storage.
+* **Cloud Data Boundaries:** Sensitive local files, screenshots, and clipboard data are not sent to cloud AI providers without explicit user consent.
+* **Mandatory On-Screen Confirmation:** Dangerous actions (file deletion, system shutdown, shell execution, purchases) mandate a physical on-screen button click.
+* **Emergency Stop:** Immediate cancellation of all automation and release of hardware controls upon trigger.
+* **Workstation Lock Barrier:** Sensitive actions, screen captures, and confirmation prompts are blocked while Windows is locked.
+
+---
+
+## Project Documentation
+
+The project is governed by four core specification documents:
+
+* **[PRD.md](file:///c:/projects/AURA/PRD.md):** The product source of truth defining behavior, scope, permissions, safety model, and acceptance criteria.
+* **[DESIGN.md](file:///c:/projects/AURA/DESIGN.md):** The visual design-language source of truth. It defines color tokens, typography, spacing, and interaction styling derived from Apple design analysis, adapted specifically for a native Windows desktop assistant (not an ecommerce website clone).
+* **[AGENTS.md](file:///c:/projects/AURA/AGENTS.md):** The permanent engineering rulebook governing how AI coding agents must plan, inspect, implement, test, and report changes.
+* **[README.md](file:///c:/projects/AURA/README.md):** The human-facing project overview and future setup documentation.
+
+---
+
+## Development Philosophy
+
+AURA will be constructed strictly through incremental development.
+
+Every major capability must:
+1. Have a clearly defined, atomic scope.
+2. Be implemented independently with minimal necessary changes.
+3. Include focused unit, integration, or synthetic testing.
+4. Pass verification before dependent features are introduced.
+5. Preserve existing working functionality without regressions.
+
+AI-assisted coding is permitted, provided all generated code is:
+* Understandable and clearly structured.
+* Testable and verified with evidence.
+* Explainable and maintainable by human developers.
+* Free from unnecessary abstractions and speculative bloat.
+
+---
+
+## Target Platform
+
+* **Operating System:** Windows 11 (64-bit)
+* **Environment:** Native Windows desktop application
+
+No specific programming language, GUI framework, AI provider, local model, STT engine, TTS engine, database, or automation library has been locked yet. These choices remain open technical implementation decisions.
+
+---
+
+## Planned Capability Areas
+
+All capability areas listed below represent planned roadmap items and are not currently implemented:
+
+* Voice capture and streaming audio processing
+* Local speech-to-text recognition
+* Intent classification and hybrid AI model routing
+* Local and cloud LLM inference integration
+* Windows application lifecycle and focus management
+* Local filesystem operations (find, open, move, copy, delete)
+* Controlled keyboard and mouse automation
+* Browser navigation and DOM interaction
+* On-demand screen capture and visual analysis
+* Registered deterministic tool execution framework
+* Local structured memory store
+* Local text-to-speech synthesis
+* Timers, alarms, and one-shot reminders
+* Background task management and notifications
+* Persistent local action audit logging
+* Visual safety confirmation dialogs
+* Desktop settings and memory editor interface
+* Self-contained Windows installer and executable packaging
+
+---
+
+## V1 Exclusions
+
+The following capabilities are explicitly out of scope for the initial V1 release:
+* Mobile companion applications (iOS / Android)
+* Smartphone integration or device mirroring
+* Smart-home and IoT device automation
+* Multi-user profiles and account separation
+* Biometric voice-owner identification
+* Recurring scheduled automation (cron-style tasks)
+
+---
+
+## Technical Decisions Still Open
+
+In accordance with [PRD.md](file:///c:/projects/AURA/PRD.md), the following technical decisions remain intentionally uncommitted and will be evaluated during subsequent benchmarking phases:
+
+* Programming language and runtime architecture
+* Desktop GUI framework
+* Speech-to-text (STT) engine
+* Local language model (LLM) selection and quantization format
+* Primary cloud AI reasoning provider
+* Text-to-speech (TTS) engine and acoustic voice model
+* Browser automation driver/technology
+* Windows UI automation framework
+* Local embedded database/persistence technology
+* Default global keyboard shortcuts
+* Packaging and installer framework
+
+---
+
+## Development
+
+Implementation has not started yet.
+
+Setup, installation, dependency configuration, development workflows, testing commands, and execution instructions will be documented here once the technical architecture is finalized and the initial implementation milestone is underway.
+
+---
+
+## License
+
+License: Not yet selected.
