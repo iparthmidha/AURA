@@ -24,9 +24,17 @@ def test_qml_file_exists():
 
 
 def test_qml_loads_and_instantiates(qapp):
-    """Verify that Main.qml loads without syntax/component errors and creates a valid root window."""
+    """Verify that Main.qml loads with controller context and creates a valid root window."""
+    from aura.core.state import StateEngine
+    from aura.ui.controller import AuraUIController
+
     qml_path = Path(__file__).parent.parent.parent / "src" / "aura" / "ui" / "qml" / "Main.qml"
     engine = QQmlApplicationEngine()
+
+    state_engine = StateEngine()
+    controller = AuraUIController(state_engine=state_engine)
+    engine.rootContext().setContextProperty("controller", controller)
+
     engine.load(str(qml_path.resolve()))
 
     root_objects = engine.rootObjects()
@@ -37,3 +45,5 @@ def test_qml_loads_and_instantiates(qapp):
     assert window.property("minimumWidth") >= 380
     assert window.property("minimumHeight") >= 520
     assert window.property("visible") is True
+    assert window.property("auraState") == "INACTIVE"
+    assert window.property("isAuraActive") is False

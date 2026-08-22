@@ -5,7 +5,11 @@ description = "Native Windows 11 voice-first AI assistant"
 readme = "README.md"
 requires-python = ">=3.12, <3.13"
 dependencies = [
+    "numpy>=1.26.0",
+    "onnxruntime>=1.18.0",
     "pyside6>=6.7.0",
+    "pywebrtc-audio>=0.1.0",
+    "sounddevice>=0.5.0",
 ]
 
 [project.scripts]

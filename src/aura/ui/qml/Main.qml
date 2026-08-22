@@ -10,7 +10,7 @@ ApplicationWindow {
     height: 600
     minimumWidth: 380
     minimumHeight: 520
-    color: "#161618"
+    color: root.colorCanvas
 
     // Design Tokens (Derived from DESIGN.md)
     readonly property color colorCanvas: "#161618"
@@ -21,7 +21,16 @@ ApplicationWindow {
     readonly property color colorInk: "#f5f5f7"
     readonly property color colorInkMuted: "#86868b"
     readonly property color colorInkDim: "#545458"
+    readonly property color colorAccent: "#0066cc"
+    readonly property color colorAccentActive: "#2997ff"
+    readonly property color colorError: "#ff453a"
     readonly property string defaultFontFamily: "Segoe UI, Inter, -apple-system, sans-serif"
+
+    // Safe fallback controller properties if running isolated
+    readonly property bool isAuraActive: typeof controller !== "undefined" ? controller.isActive : false
+    readonly property bool isSpeechDetected: typeof controller !== "undefined" ? controller.speechDetected : false
+    readonly property string auraState: typeof controller !== "undefined" ? controller.currentState : "INACTIVE"
+    readonly property string auraMessage: typeof controller !== "undefined" ? controller.statusMessage : "Microphone and system actions isolated"
 
     ColumnLayout {
         anchors.fill: parent
@@ -44,7 +53,7 @@ ApplicationWindow {
             }
         }
 
-        // Center Assistant Presence & Static State
+        // Center Assistant Presence & Interactive State Control
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -53,31 +62,73 @@ ApplicationWindow {
                 anchors.centerIn: parent
                 spacing: 24
 
-                // Restrained Presence Mark
+                // Interactive Presence Mark / Toggle Control
                 Rectangle {
+                    id: presenceButton
                     Layout.alignment: Qt.AlignHCenter
-                    width: 120
-                    height: 120
-                    radius: 60
+                    width: 128
+                    height: 128
+                    radius: 64
                     color: root.colorSurface
-                    border.color: root.colorBorder
-                    border.width: 1
+                    border.color: {
+                        if (root.auraState === "ERROR") return root.colorError;
+                        if (root.isSpeechDetected) return root.colorAccentActive;
+                        if (root.isAuraActive) return root.colorAccent;
+                        return presenceMouseArea.containsMouse ? root.colorBorderSubtle : root.colorBorder;
+                    }
+                    border.width: root.isAuraActive ? 2 : 1
+
+                    Behavior on border.color {
+                        ColorAnimation { duration: 200 }
+                    }
 
                     Rectangle {
                         anchors.centerIn: parent
-                        width: 64
-                        height: 64
-                        radius: 32
+                        width: 72
+                        height: 72
+                        radius: 36
                         color: root.colorSurfaceSubtle
-                        border.color: root.colorBorderSubtle
+                        border.color: root.isAuraActive ? root.colorAccent : root.colorBorderSubtle
                         border.width: 1
 
+                        Behavior on border.color {
+                            ColorAnimation { duration: 200 }
+                        }
+
                         Rectangle {
+                            id: centralPip
                             anchors.centerIn: parent
-                            width: 12
-                            height: 12
-                            radius: 6
-                            color: root.colorInkDim
+                            width: root.isSpeechDetected ? 18 : 12
+                            height: root.isSpeechDetected ? 18 : 12
+                            radius: width / 2
+                            color: {
+                                if (root.auraState === "ERROR") return root.colorError;
+                                if (root.isSpeechDetected) return root.colorAccentActive;
+                                if (root.isAuraActive) return root.colorAccent;
+                                return root.colorInkDim;
+                            }
+
+                            Behavior on width {
+                                NumberAnimation { duration: 150 }
+                            }
+                            Behavior on height {
+                                NumberAnimation { duration: 150 }
+                            }
+                            Behavior on color {
+                                ColorAnimation { duration: 200 }
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: presenceMouseArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (typeof controller !== "undefined") {
+                                controller.toggleActive();
+                            }
                         }
                     }
                 }
@@ -89,17 +140,29 @@ ApplicationWindow {
 
                     Text {
                         Layout.alignment: Qt.AlignHCenter
-                        text: "INACTIVE"
+                        text: root.auraState
                         font.family: root.defaultFontFamily
                         font.pixelSize: 17
                         font.weight: Font.DemiBold
                         font.letterSpacing: 1.5
-                        color: root.colorInk
+                        color: {
+                            if (root.auraState === "ERROR") return root.colorError;
+                            if (root.isSpeechDetected) return root.colorAccentActive;
+                            if (root.isAuraActive) return root.colorInk;
+                            return root.colorInkMuted;
+                        }
+
+                        Behavior on color {
+                            ColorAnimation { duration: 200 }
+                        }
                     }
 
                     Text {
                         Layout.alignment: Qt.AlignHCenter
-                        text: "Microphone and system actions isolated"
+                        Layout.maximumWidth: 320
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignHCenter
+                        text: root.auraMessage
                         font.family: root.defaultFontFamily
                         font.pixelSize: 13
                         font.weight: Font.Normal
@@ -126,11 +189,15 @@ ApplicationWindow {
                 Text {
                     id: badgeText
                     anchors.centerIn: parent
-                    text: "Windows 11 Native Assistant"
+                    text: root.isAuraActive ? "Microphone Active (WASAPI)" : "Microphone Closed & Isolated"
                     font.family: root.defaultFontFamily
                     font.pixelSize: 11
                     font.weight: Font.Normal
-                    color: root.colorInkDim
+                    color: root.isAuraActive ? root.colorAccentActive : root.colorInkDim
+
+                    Behavior on color {
+                        ColorAnimation { duration: 200 }
+                    }
                 }
             }
         }
