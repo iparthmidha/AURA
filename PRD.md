@@ -512,11 +512,16 @@ The dedicated Settings panel allows configuration of:
 
 ---
 
-## 34. Open Technical Decisions
-The foundational technology stack is governed by [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md). The following specific model checkpoints, runtime configurations, and hardware parameters remain intentionally benchmark-dependent and will be empirically evaluated during implementation:
-1. **Local Speech-to-Text (STT) Model:** Selection of the exact `faster-whisper` model checkpoint and transcription latency parameters on target hardware.
-2. **Local LLM Checkpoint & Quantization:** Selection of the exact model weights, GGUF quantization format (e.g., Q4_K_M, Q5_K_M), context window size, and GPU offload allocation for `llama-server`.
-3. **Local Text-to-Speech (TTS) Voice:** Selection of the exact Qwen3-TTS checkpoint and acoustic voice profile matching AURA's masculine JARVIS persona.
-4. **Primary Cloud AI Provider:** Initial default cloud reasoning provider adapter (e.g., Gemini, OpenAI).
-5. **VAD & Audio Thresholds:** Sensitivity and chunking parameters for Silero VAD and WebRTC AEC3 preprocessing.
+## 34. Technical Decisions & Benchmark Scope
+
+### Approved Technology Baseline
+The core programming languages, frameworks, runtimes, and libraries are permanently locked and governed by [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md) (Python 3.12, `uv`, PySide6/QML, `sounddevice`, `pywebrtc-audio`, Silero VAD, `faster-whisper`, `llama.cpp` / `llama-server`, Qwen3-TTS, Pydantic v2, `pywinauto`, `pywin32`, Playwright, `mss`, SQLite / SQLAlchemy / Alembic, `keyring`, `pytest`, PyInstaller, Inno Setup).
+
+### Benchmark-Dependent Decisions Still Open
+The following model checkpoints and hardware-tuning configurations remain intentionally uncommitted and will be evaluated empirically against target hardware:
+1. **STT Model Checkpoint:** Selection of the exact `faster-whisper` model checkpoint and streaming latency tuning parameters.
+2. **Local LLM Model & Quantization:** Selection of the exact local LLM model weights, GGUF quantization format, context window size, and GPU offload layer allocation.
+3. **Cloud AI Provider Selection:** Selection of the initial default cloud reasoning provider adapter (e.g., Gemini, OpenAI, Anthropic).
+4. **Local TTS Model & Voice Profile:** Selection of the exact Qwen3-TTS checkpoint and masculine acoustic voice profile.
+5. **Acoustic & VAD Tuning:** Calibration of Silero VAD sensitivity and WebRTC AEC3 preprocessing thresholds.
 6. **Default Global Keyboard Shortcuts:** Final key combinations for assistant toggle and Emergency Stop.

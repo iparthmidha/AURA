@@ -23,7 +23,7 @@ When evaluating requirements, designs, and implementation constraints, agents mu
  │    Defines implementation rules, boundaries, and workflows. │
  ├─────────────────────────────────────────────────────────────┤
  │ 5. README.md (Human-Facing Overview & Setup Guide)          │
- │    General documentation; must never override 1, 2, 3, or 4.│
+ │    General documentation; never overrides 1, 2, 3, or 4.    │
  └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -32,10 +32,10 @@ When evaluating requirements, designs, and implementation constraints, agents mu
 2. **[DESIGN.md](file:///c:/projects/AURA/DESIGN.md):** Visual source of truth. Defines design tokens, typographic hierarchy, color systems, and interaction styling.
    * *Critical Adaptation Rule:* `DESIGN.md` is derived from Apple design analysis, but **AURA is a native Windows 11 desktop assistant, NOT an Apple website or ecommerce store**.
    * Agents must adapt visual tokens to a Windows desktop client and **must NOT** reproduce website-specific structures (e.g., ecommerce product tiles, store grids, website headers/footers, configurators, or mobile web layouts).
-3. **[TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md):** Approved technology source of truth. Defines locked frameworks, runtimes, and libraries. Implementation agents must read `TECH_STACK.md` before coding and must never substitute locked choices without explicit user approval.
+3. **[TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md):** Approved technology source of truth. Defines locked programming languages, frameworks, desktop runtimes, ML engines, and automation libraries. Agents must read `TECH_STACK.md` before implementation, must never substitute a locked technology without explicit approval, and if a task appears to require violating `TECH_STACK.md`, must **STOP** and report it.
 4. **[AGENTS.md](file:///c:/projects/AURA/AGENTS.md):** The engineering rulebook governing how code is planned, structured, verified, and reported.
 5. **[README.md](file:///c:/projects/AURA/README.md):** High-level overview and setup instructions. It does not dictate product requirements or engineering authority.
-6. **Conflict Resolution:** If any discrepancy arises between documents or if an implementation task appears to require violating `TECH_STACK.md`, **STOP immediately and report the conflict**. Never resolve conflicts silently.
+6. **Conflict Resolution:** If any discrepancy arises between documents, **STOP immediately and report the contradiction**. Never resolve conflicts silently.
 
 ---
 
@@ -73,7 +73,7 @@ Agents must implement **ONLY** what the current task explicitly requests.
 
 ---
 
-## 4. Architecture & Open Decisions Policy
+## 4. Architecture & Technology Policy
 
 ### No Silent Architecture Rewrites
 Major structural or architectural modifications require explicit user approval. Prohibited unilateral changes include:
@@ -86,14 +86,14 @@ Major structural or architectural modifications require explicit user approval. 
 * Introducing webviews or browser wrappers in place of native desktop architecture.
 * Silently substituting local offline processing with cloud dependencies.
 
-### Respecting Benchmark-Dependent Decisions
-Core runtimes, engines, and libraries are permanently locked in [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md). Specific model weights, quantizations, voices, and provider configurations remain benchmark-dependent.
+### Respecting Approved Stack & Benchmark Decisions
+The core runtime, GUI framework, database, automation libraries, and ML engine wrappers are permanently locked in [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md). Specific model checkpoints and hardware-tuning parameters remain benchmark-dependent (e.g., exact local LLM weights/quantization, exact STT/TTS checkpoints, cloud provider selection, and default hotkeys).
 
-When a task reaches a benchmark-dependent decision:
-1. Benchmark realistic model checkpoints and configurations against target hardware and Windows 11 compatibility without replacing the locked surrounding engine/runtime.
-2. Evaluate trade-offs (latency, resource usage, accuracy, reliability, privacy).
-3. Recommend the optimal checkpoint or parameter with evidence.
-4. If a task requires altering a locked technology from `TECH_STACK.md`, **wait for explicit approval** before proceeding.
+When a task reaches one of these benchmark-dependent decisions:
+1. Benchmark realistic checkpoint options within the locked engine wrapper against target hardware and Windows 11 compatibility.
+2. Evaluate trade-offs (latency, resource usage, privacy, reliability, maintainability).
+3. Recommend the optimal checkpoint/configuration with evidence.
+4. Benchmark-dependent model/config choices may be evaluated and selected without replacing their locked surrounding engine/runtime.
 
 ---
 

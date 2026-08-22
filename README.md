@@ -152,7 +152,7 @@ AI-assisted coding is permitted, provided all generated code is:
 
 * **Operating System:** Windows 11 (64-bit / x64)
 * **Environment:** Native Windows desktop application
-* **Approved Technology Baseline:** Defined in [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md) (Python 3.12, `uv`, PySide6/QML, `sounddevice`, Silero VAD, `faster-whisper`, `llama.cpp`, Qwen3-TTS, Playwright, SQLite).
+* **Approved Technology Baseline:** Defined in [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md) (Python 3.12, `uv`, PySide6/QML, `sounddevice`, `pywebrtc-audio`, Silero VAD, `faster-whisper`, `llama.cpp`, Qwen3-TTS, Pydantic v2, `pywinauto`, Playwright, SQLite).
 
 ---
 
@@ -201,11 +201,10 @@ The foundational runtimes, frameworks, and engines are permanently locked in [TE
 ### Benchmark / Configuration Decisions Still Open
 The following model checkpoints and hardware-tuning parameters remain intentionally open and will be evaluated empirically during implementation:
 
-* Exact `faster-whisper` STT model checkpoint and latency tuning
-* Exact local LLM model weights, GGUF quantization format, and context window size
-* Local LLM GPU offload layer allocation
-* Exact Qwen3-TTS checkpoint and voice profile
-* Initial default Cloud AI reasoning provider
+* Exact `faster-whisper` STT model checkpoint and latency tuning parameters
+* Exact local LLM model weights, GGUF quantization format, context window size, and GPU offload layer allocation
+* Exact Qwen3-TTS checkpoint and masculine acoustic voice profile
+* Initial default Cloud AI reasoning provider adapter
 * Silero VAD sensitivity and WebRTC AEC3 preprocessing thresholds
 * Default global keyboard shortcuts
 
@@ -222,4 +221,3 @@ Setup, installation, dependency configuration, development workflows, testing co
 ## License
 
 License: Not yet selected.
-#
