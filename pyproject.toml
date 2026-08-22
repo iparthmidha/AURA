@@ -4,11 +4,17 @@ version = "0.1.0"
 description = "Native Windows 11 voice-first AI assistant"
 readme = "README.md"
 requires-python = ">=3.12, <3.13"
-dependencies = []
+dependencies = [
+    "pyside6>=6.7.0",
+]
+
+[project.scripts]
+aura = "aura.app.main:main"
 
 [dependency-groups]
 dev = [
     "pytest>=8.0.0",
+    "pytest-qt>=4.4.0",
 ]
 
 [build-system]

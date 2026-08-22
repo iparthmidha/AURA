@@ -1,0 +1,39 @@
+"""Unit test for AURA native QML desktop window shell."""
+
+import os
+from pathlib import Path
+import pytest
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlApplicationEngine
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    """Ensure a QGuiApplication instance exists for offscreen QML testing."""
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    app = QGuiApplication.instance()
+    if app is None:
+        app = QGuiApplication([])
+    yield app
+
+
+def test_qml_file_exists():
+    """Verify that Main.qml exists in the expected package path."""
+    qml_path = Path(__file__).parent.parent.parent / "src" / "aura" / "ui" / "qml" / "Main.qml"
+    assert qml_path.is_file(), f"Main.qml not found at {qml_path}"
+
+
+def test_qml_loads_and_instantiates(qapp):
+    """Verify that Main.qml loads without syntax/component errors and creates a valid root window."""
+    qml_path = Path(__file__).parent.parent.parent / "src" / "aura" / "ui" / "qml" / "Main.qml"
+    engine = QQmlApplicationEngine()
+    engine.load(str(qml_path.resolve()))
+
+    root_objects = engine.rootObjects()
+    assert len(root_objects) == 1, "Expected exactly 1 root QML object"
+
+    window = root_objects[0]
+    assert window.property("title") == "AURA"
+    assert window.property("minimumWidth") >= 380
+    assert window.property("minimumHeight") >= 520
+    assert window.property("visible") is True
