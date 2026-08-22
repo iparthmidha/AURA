@@ -8,27 +8,22 @@ It is inspired by the interaction philosophy of assistants such as JARVIS, but i
 
 ## Project Status
 
-* **Current Phase:** Specification / Pre-Implementation
-* **Completed:**
+* **Current Phase:** Implementation — Bootstrap Complete
+* **Completed Specification & Architecture:**
   * Product requirements ([PRD.md](file:///c:/projects/AURA/PRD.md))
   * Visual design-language specification ([DESIGN.md](file:///c:/projects/AURA/DESIGN.md))
   * Approved V1 tech stack ([TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md))
   * AI-agent engineering rules ([AGENTS.md](file:///c:/projects/AURA/AGENTS.md))
+  * Technical architecture specification ([ARCHITECTURE.md](file:///c:/projects/AURA/ARCHITECTURE.md))
   * Human-facing project documentation ([README.md](file:///c:/projects/AURA/README.md))
-* **Not Yet Implemented:**
-  * Application runtime
-  * Voice input & capture
-  * Speech-to-text (STT)
-  * AI model routing & provider integrations
-  * Text-to-speech (TTS)
-  * Computer & UI automation
-  * Structured memory storage
-  * Browser automation
-  * System tools
-  * Windows installer & packaging
-  * Other runtime functionality
-
-Currently implemented application functionality: **None**. Only the foundational specification documents exist.
+* **Completed Implementation Infrastructure:**
+  * Python 3.12 project bootstrap
+  * `uv`-managed virtual environment (`.venv/`)
+  * Package configuration ([pyproject.toml](file:///c:/projects/AURA/pyproject.toml)) and reproducible lockfile ([uv.lock](file:///c:/projects/AURA/uv.lock))
+  * `src`-layout package structure (`src/aura/`)
+  * Initial unit test verification infrastructure (`pytest`)
+* **Currently Implemented AURA Runtime / Product Functionality:**
+  * **None**. No UI, voice capture, STT, TTS, local/cloud LLM routing, memory, automation, or tools have been implemented yet.
 
 ---
 
@@ -119,13 +114,14 @@ The following diagram illustrates the conceptual processing pipeline for user re
 
 ## Project Documentation
 
-The project is governed by five core specification documents:
+The project is governed by six core specification documents:
 
 * **[PRD.md](file:///c:/projects/AURA/PRD.md):** The product source of truth defining behavior, scope, permissions, safety model, and acceptance criteria.
 * **[DESIGN.md](file:///c:/projects/AURA/DESIGN.md):** The visual design-language source of truth. It defines color tokens, typography, spacing, and interaction styling derived from Apple design analysis, adapted specifically for a native Windows desktop assistant (not an ecommerce website clone).
 * **[TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md):** The approved technology source of truth defining locked programming runtimes, desktop frameworks, ML engines, and automation libraries.
 * **[AGENTS.md](file:///c:/projects/AURA/AGENTS.md):** The permanent engineering rulebook governing how AI coding agents must plan, inspect, implement, test, and report changes.
-* **[README.md](file:///c:/projects/AURA/README.md):** The human-facing project overview and future setup documentation.
+* **[ARCHITECTURE.md](file:///c:/projects/AURA/ARCHITECTURE.md):** The approved technical architecture specification defining component boundaries, state machines, worker topologies, and IPC contracts.
+* **[README.md](file:///c:/projects/AURA/README.md):** The human-facing project overview and setup documentation.
 
 ---
 
@@ -212,9 +208,12 @@ The following model checkpoints and hardware-tuning parameters remain intentiona
 
 ## Development
 
-Implementation has not started yet.
+Implementation has begun with project bootstrap. Runtime and product capabilities have not yet been implemented.
 
-Setup, installation, dependency configuration, development workflows, testing commands, and execution instructions will be documented here once the technical architecture is finalized and the initial implementation milestone is underway.
+### Current Development Environment
+* **Runtime:** Python 3.12.x managed via `uv`
+* **Sync Environment:** `uv sync`
+* **Run Tests:** `uv run pytest`
 
 ---
 

@@ -1,0 +1,50 @@
+# Python / Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual Environments
+.venv/
+venv/
+ENV/
+env/
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# Distribution / Packaging
+dist/
+build/
+*.egg-info/
+.eggs/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment & Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Model weights and artifacts (stored externally or in local app data)
+models/
+*.gguf
+*.onnx
+*.bin
+*.pt
+*.safetensors
+
+# Runtime data & logs
+logs/
+data/
+*.log
