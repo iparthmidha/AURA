@@ -1,10 +1,10 @@
-"""Gemini Live API client managing real-time bidirectional streaming and persistent multi-turn session."""
+"""Gemini Live API client managing real-time bidirectional streaming, persistent sessions, and tool calling."""
 
 import asyncio
 import logging
 import threading
 import time
-from typing import Callable, Optional
+from typing import Any, Awaitable, Callable, Optional
 from google import genai
 from google.genai import types
 
@@ -26,23 +26,27 @@ class GeminiLiveClient:
         self,
         config: Optional[GeminiLiveConfig] = None,
         api_key: Optional[str] = None,
+        tools: Optional[list[types.Tool]] = None,
         on_session_ready: Optional[Callable[[], None]] = None,
         on_input_transcript: Optional[Callable[[str], None]] = None,
         on_output_transcript: Optional[Callable[[str], None]] = None,
         on_audio_chunk: Optional[Callable[[bytes], None]] = None,
         on_turn_complete: Optional[Callable[[], None]] = None,
         on_interrupted: Optional[Callable[[], None]] = None,
+        on_tool_call: Optional[Callable[[list[types.FunctionCall]], Awaitable[list[types.FunctionResponse]]]] = None,
         on_error: Optional[Callable[[str], None]] = None,
         on_close: Optional[Callable[[], None]] = None,
     ) -> None:
         self.config = config or GeminiLiveConfig()
         self._api_key = api_key
+        self.tools = tools
         self.on_session_ready = on_session_ready
         self.on_input_transcript = on_input_transcript
         self.on_output_transcript = on_output_transcript
         self.on_audio_chunk = on_audio_chunk
         self.on_turn_complete = on_turn_complete
         self.on_interrupted = on_interrupted
+        self.on_tool_call = on_tool_call
         self.on_error = on_error
         self.on_close = on_close
 
@@ -108,7 +112,7 @@ class GeminiLiveClient:
 
             self._client = genai.Client(api_key=api_key)
 
-            # Build LiveConnectConfig with audio output and voice configuration
+            # Build LiveConnectConfig with audio output, voice, and tools
             live_config = types.LiveConnectConfig(
                 response_modalities=["AUDIO"],
                 speech_config=types.SpeechConfig(
@@ -122,9 +126,28 @@ class GeminiLiveClient:
                     parts=[types.Part.from_text(text=self.config.system_instruction)]
                 ),
                 temperature=self.config.temperature,
+                tools=self.tools,
                 input_audio_transcription={} if self.config.enable_input_transcription else None,
                 output_audio_transcription={} if self.config.enable_output_transcription else None,
             )
+
+            # Extract registered function names for safe startup diagnostic
+            func_names: list[str] = []
+            if self.tools:
+                for tool in self.tools:
+                    fds = getattr(tool, "function_declarations", None)
+                    if fds:
+                        for fd in fds:
+                            name = getattr(fd, "name", None)
+                            if not name and isinstance(fd, dict):
+                                name = fd.get("name")
+                            if name:
+                                func_names.append(name)
+
+            if func_names:
+                print(f"[GeminiLive] Registered functions ({len(func_names)}): {', '.join(func_names)}")
+            else:
+                print("[GeminiLive] Registered functions (0): none")
 
             print(f"[GeminiLive] Connecting to {self.config.model} (voice: {self.config.voice_name})...")
             start_time = time.perf_counter()
@@ -217,20 +240,32 @@ class GeminiLiveClient:
                         for part in content.model_turn.parts:
                             # Model speech audio chunk
                             if part.inline_data and part.inline_data.data:
+                                audio_bytes = part.inline_data.data
+                                if isinstance(audio_bytes, str):
+                                    audio_bytes = base64.b64decode(audio_bytes)
+                                print(f"[AURA Audio] Gemini audio chunk received: {len(audio_bytes)} bytes")
                                 if self.on_audio_chunk:
-                                    self.on_audio_chunk(part.inline_data.data)
+                                    self.on_audio_chunk(audio_bytes)
 
                             # Model text transcript (if available)
                             if part.text:
                                 if self.on_output_transcript:
                                     self.on_output_transcript(part.text)
 
-                    # Check for turn completion (Turn completed, but keep session open for next turn)
+                    # Check for turn completion
                     if content.turn_complete:
                         if self.on_turn_complete:
                             self.on_turn_complete()
 
-                # 3. Server GoAway notification
+                # 3. Tool call event from Gemini
+                if message.tool_call and message.tool_call.function_calls:
+                    print(f"[GeminiLive] Received tool call: {message.tool_call.function_calls}")
+                    if self.on_tool_call:
+                        asyncio.create_task(
+                            self._handle_tool_call(session, message.tool_call.function_calls, generation)
+                        )
+
+                # 4. Server GoAway notification
                 if message.go_away:
                     print("[GeminiLive] Received server GoAway signal.")
 
@@ -249,6 +284,22 @@ class GeminiLiveClient:
                     self._is_connected = False
                     if was_connected and self.on_close:
                         self.on_close()
+
+    async def _handle_tool_call(
+        self, session, function_calls: list[types.FunctionCall], generation: int
+    ) -> None:
+        """Handle function calls from Gemini, invoke coordinator, and send responses."""
+        try:
+            if self.on_tool_call:
+                responses = await self.on_tool_call(function_calls)
+                with self._lock:
+                    if generation != self._generation or not self._is_connected:
+                        return
+                if responses:
+                    print(f"[GeminiLive] Sending {len(responses)} tool response(s) back to server...")
+                    await session.send_tool_response(function_responses=responses)
+        except Exception as e:
+            print(f"[GeminiLive] Error handling tool call: {e}")
 
     def send_audio(self, pcm_bytes: bytes) -> None:
         """Stream real-time 16kHz mono PCM audio bytes to the active Live session."""
@@ -300,6 +351,21 @@ class GeminiLiveClient:
             await session.send_realtime_input(text=text)
         except Exception as e:
             logger.debug("Error sending text turn: %s", e)
+
+    def send_tool_response(self, function_responses: list[types.FunctionResponse]) -> None:
+        """Send function responses back to the active session."""
+        with self._lock:
+            if not self._is_connected or self._session is None or self._loop is None:
+                return
+            loop = self._loop
+            session = self._session
+
+        try:
+            asyncio.run_coroutine_threadsafe(
+                session.send_tool_response(function_responses=function_responses), loop
+            )
+        except Exception as e:
+            logger.debug("Failed to dispatch send_tool_response: %s", e)
 
     def disconnect(self) -> None:
         """Close active Live session and release resources idempotently."""

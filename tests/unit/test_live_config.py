@@ -28,11 +28,12 @@ def test_live_config_defaults() -> None:
 
 
 def test_system_instruction_persona_and_guard() -> None:
-    """Validate that AURA system instruction defines persona and guards against tool fabrication."""
+    """Validate that AURA system instruction defines persona, tool capabilities, and guards against fabrication."""
     assert "AURA" in AURA_SYSTEM_INSTRUCTION
     assert "masculine" in AURA_SYSTEM_INSTRUCTION
     assert "concise" in AURA_SYSTEM_INSTRUCTION
     assert "Hinglish" in AURA_SYSTEM_INSTRUCTION
-    # Verify explicit guard against pretending to open applications or execute tools
-    assert "Computer-control tools" in AURA_SYSTEM_INSTRUCTION
-    assert "Do not pretend or fabricate" in AURA_SYSTEM_INSTRUCTION
+    # Verify tool enablement and anti-fabrication guard
+    assert "REGISTERED TOOLS" in AURA_SYSTEM_INSTRUCTION
+    assert "Never fabricate or hallucinate" in AURA_SYSTEM_INSTRUCTION
+    assert "open_application" in AURA_SYSTEM_INSTRUCTION

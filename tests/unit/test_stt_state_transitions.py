@@ -15,8 +15,9 @@ def test_listening_to_processing_to_listening_cycle():
     state_engine = StateEngine()
     mock_stt = MagicMock(spec=STTClient)
     mock_stt.is_ready = True
+    mock_worker = MagicMock()
 
-    controller = AuraUIController(state_engine=state_engine, stt_client=mock_stt)
+    controller = AuraUIController(state_engine=state_engine, stt_client=mock_stt, audio_worker=mock_worker)
 
     try:
         # 1. Activate
@@ -54,8 +55,9 @@ def test_deactivation_during_processing_cancels_stt():
     state_engine = StateEngine()
     mock_stt = MagicMock(spec=STTClient)
     mock_stt.is_ready = True
+    mock_worker = MagicMock()
 
-    controller = AuraUIController(state_engine=state_engine, stt_client=mock_stt)
+    controller = AuraUIController(state_engine=state_engine, stt_client=mock_stt, audio_worker=mock_worker)
     try:
         controller.activate()
         assert state_engine.current_state == AuraState.LISTENING
@@ -77,8 +79,9 @@ def test_stt_error_transitions_to_error_state():
     state_engine = StateEngine()
     mock_stt = MagicMock(spec=STTClient)
     mock_stt.is_ready = True
+    mock_worker = MagicMock()
 
-    controller = AuraUIController(state_engine=state_engine, stt_client=mock_stt)
+    controller = AuraUIController(state_engine=state_engine, stt_client=mock_stt, audio_worker=mock_worker)
     try:
         controller.activate()
 

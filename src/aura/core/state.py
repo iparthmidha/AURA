@@ -28,6 +28,7 @@ VALID_TRANSITIONS: dict[AuraState, Set[AuraState]] = {
         AuraState.ERROR,
     },
     AuraState.EXECUTING: {
+        AuraState.PROCESSING,
         AuraState.SPEAKING,
         AuraState.LISTENING,
         AuraState.INACTIVE,

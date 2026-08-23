@@ -104,6 +104,10 @@ class WebRTCAudioProcessor:
 
     def reset(self) -> None:
         """Reset internal WebRTC filter states and accumulators."""
-        self._processor.reset()
+        if hasattr(self, "_processor") and self._processor is not None:
+            try:
+                self._processor.reset()
+            except Exception:
+                pass
         self._near_accumulator = np.zeros(0, dtype=np.int16)
         self._far_accumulator = np.zeros(0, dtype=np.int16)

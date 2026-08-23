@@ -174,8 +174,11 @@ def test_gemini_cancellation_discards_stale_result(monkeypatch):
     """Verify that cancelling active request rejects late responses."""
     mock_genai_client = MagicMock()
     mock_response = MagicMock()
-    mock_response.text = "Stale late response"
-    mock_genai_client.models.generate_content.return_value = mock_response
+    def slow_generate(*args, **kwargs):
+        time.sleep(0.05)
+        return mock_response
+
+    mock_genai_client.models.generate_content.side_effect = slow_generate
 
     monkeypatch.setattr("google.genai.Client", lambda api_key: mock_genai_client)
 

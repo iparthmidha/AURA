@@ -26,12 +26,16 @@ def test_worker_start_and_stop_lifecycle(mock_stream_cls):
     mock_instance = MagicMock()
     mock_stream_cls.return_value = mock_instance
 
-    worker = AudioWorker()
+    # Use explicit device to skip auto-detection probing
+    worker = AudioWorker(device=0)
     worker.start()
 
     assert worker.is_running is True
     mock_stream_cls.assert_called_once()
     mock_instance.start.assert_called_once()
+    # Verify device=0 was passed to InputStream
+    call_kwargs = mock_stream_cls.call_args[1]
+    assert call_kwargs["device"] == 0
 
     # Stop worker
     worker.stop()

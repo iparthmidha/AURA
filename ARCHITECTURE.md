@@ -969,9 +969,9 @@ The V1 implementation roadmap is structured as:
 * **Stage 1:** Project bootstrap, virtual environment, and pytest infrastructure. *(Complete)*
 * **Stage 2:** Native PySide6 / QML window shell, authoritative state engine, and WASAPI audio capture with Silero VAD. *(Complete)*
 * **Stage 3:** Primary Gemini cloud speech transcription (`gemini-3.7-flash`), Windows Credential Manager integration, and developer test CLIs. *(Complete)*
-* **Stage 4:** Gemini conversational brain (`gemini-3.7-flash`) + speech output synthesis. *(Upcoming)*
-* **Stage 5:** Safe structured tool & function-calling framework (Pydantic v2 schemas, permission gates, visible confirmation modals).
-* **Stage 6:** Local execution tools (Windows automation via `pywinauto`/`pywin32`, filesystem operations, browser control via Playwright).
+* **Stage 4:** Gemini Live real-time bidirectional audio streaming session with streaming playback and interruptibility. *(Complete)*
+* **Stage 5:** Safe structured tool & function-calling framework (Pydantic v2 schemas, permission gates, visible confirmation modals, Emergency STOP). *(Complete)*
+* **Stage 6:** Windows desktop automation (`open_application`, `focus_application`, `close_application`, `list_open_windows`, `get_active_window`, `type_text`, `press_key`), safe scoped filesystem tools (`find_files`, `get_file_info`, `open_file`, `reveal_in_file_explorer`, `create_folder`, `rename_file_or_folder`, `move_file_or_folder`), Playwright browser automation (`browser_open`, `browser_navigate`, `browser_search`, `browser_get_page_info`, `browser_click`, `browser_type`, `browser_press_enter`), and master audio volume controls (`get_volume`, `set_volume`, `mute_volume`). *(Complete)*
 * **Stage 7:** Screen understanding (task-scoped `mss` vision), structured semantic fact memory (SQLite/SQLAlchemy), and system settings.
 * **Stage 8:** End-to-end integration, performance polish, and Windows packaging/installer.
 

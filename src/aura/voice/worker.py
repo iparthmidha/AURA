@@ -29,6 +29,7 @@ class AudioWorker:
         on_audio_chunk: Optional[Callable[[bytes], None]] = None,
         on_error: Optional[Callable[[Exception], None]] = None,
         stream_continuous: bool = False,
+        device: Optional[int] = None,
     ) -> None:
         self.on_speech_started = on_speech_started
         self.on_speech_ended = on_speech_ended
@@ -37,6 +38,7 @@ class AudioWorker:
         self.on_audio_chunk = on_audio_chunk
         self.on_error = on_error
         self.stream_continuous = stream_continuous
+        self._device: Optional[int] = device
 
         self._processor = WebRTCAudioProcessor()
         self._vad = SileroVAD(
@@ -102,6 +104,58 @@ class AudioWorker:
             self._preroll_samples_count = 0
             self._vad.reset()
 
+    @staticmethod
+    def _probe_device(device_idx: Optional[int], duration_s: float = 0.5) -> float:
+        """Probe a specific input device for duration_s seconds, return max peak amplitude.
+
+        Returns 0.0 on failure. Uses a short capture to detect whether the device
+        produces real audio signal (peak > 0.001) vs digital silence.
+        """
+        import time as _time
+        peaks: list[float] = []
+
+        def _cb(indata, frames, time_info, status):
+            peaks.append(float(np.max(np.abs(indata))))
+
+        try:
+            stream = sd.InputStream(
+                device=device_idx,
+                samplerate=AudioWorker.SAMPLE_RATE,
+                channels=1,
+                dtype="float32",
+                blocksize=AudioWorker.BLOCK_SIZE,
+                callback=_cb,
+            )
+            stream.start()
+            _time.sleep(duration_s)
+            stream.stop()
+            stream.close()
+            return max(peaks) if peaks else 0.0
+        except Exception:
+            return 0.0
+
+    @staticmethod
+    def _find_working_device() -> Optional[int]:
+        """Scan all input devices and return the index of the first one producing real audio.
+
+        Probes each candidate for 0.5s. Returns None if no device produces signal,
+        in which case the caller should fall back to the system default.
+        """
+        SIGNAL_THRESHOLD = 0.001
+        devices = sd.query_devices()
+        candidates: list[tuple[int, str]] = []
+        for i, dev in enumerate(devices):
+            if dev["max_input_channels"] > 0:
+                candidates.append((i, dev["name"]))
+
+        for idx, name in candidates:
+            peak = AudioWorker._probe_device(idx, duration_s=0.5)
+            if peak > SIGNAL_THRESHOLD:
+                print(f"[AudioWorker] Auto-detected working input: [{idx}] {name} (peak={peak:.6f})")
+                return idx
+
+        return None
+
     def start(self) -> None:
         """Start microphone audio stream and initialize real-time pipeline."""
         with self._lock:
@@ -121,7 +175,25 @@ class AudioWorker:
                 self._preroll_samples_count = 0
                 self._paused = False
 
+                # Determine input device: explicit > auto-detect > system default
+                selected_device = self._device
+                if selected_device is None:
+                    # Probe the system default first
+                    default_peak = self._probe_device(None, duration_s=0.5)
+                    if default_peak > 0.001:
+                        default_info = sd.query_devices(kind="input")
+                        print(f"[AudioWorker] Default input device OK: {default_info['name']} (peak={default_peak:.6f})")
+                    else:
+                        default_info = sd.query_devices(kind="input")
+                        print(f"[AudioWorker] Default input '{default_info['name']}' is SILENT (peak={default_peak:.6f}). Scanning alternatives...")
+                        found = self._find_working_device()
+                        if found is not None:
+                            selected_device = found
+                        else:
+                            print("[AudioWorker] WARNING: No input device produced audio signal. Using system default.")
+
                 self._stream = sd.InputStream(
+                    device=selected_device,
                     samplerate=self.SAMPLE_RATE,
                     channels=1,
                     dtype="float32",
@@ -130,7 +202,14 @@ class AudioWorker:
                 )
                 self._stream.start()
                 self._running = True
-                print("[AudioWorker] Microphone stream opened (16kHz mono WASAPI). Listening active.")
+
+                device_name = "system default"
+                if selected_device is not None:
+                    try:
+                        device_name = sd.query_devices(selected_device)["name"]
+                    except Exception:
+                        device_name = f"device {selected_device}"
+                print(f"[AudioWorker] Microphone stream opened on '{device_name}' (16kHz mono WASAPI). Listening active.")
             except Exception as e:
                 self._running = False
                 if self._stream is not None:

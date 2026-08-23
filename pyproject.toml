@@ -9,8 +9,12 @@ dependencies = [
     "keyring>=24.0.0",
     "numpy>=1.26.0",
     "onnxruntime>=1.18.0",
+    "playwright>=1.62.0",
+    "pycaw>=20251023",
     "pyside6>=6.7.0",
     "pywebrtc-audio>=0.1.0",
+    "pywin32>=312",
+    "pywinauto>=0.6.9",
     "sounddevice>=0.5.0",
 ]
 
@@ -21,6 +25,7 @@ aura-stt-benchmark = "aura.stt.benchmark:main"
 aura-diagnose = "aura.stt.diagnose:main"
 aura-configure-gemini = "aura.stt.configure:main"
 aura-gemini-stt-test = "aura.stt.gemini_test:main"
+aura-tool-test = "aura.tools.smoke_test:main"
 
 [dependency-groups]
 dev = [

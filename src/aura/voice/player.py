@@ -38,9 +38,15 @@ class SpeakerPlayer:
 
     @property
     def is_playing(self) -> bool:
-        """Return True if speaker is actively outputting speech."""
+        """Return True if speaker is actively outputting speech or has buffered audio."""
         with self._lock:
             return self._is_playing
+
+    @property
+    def has_buffered_audio(self) -> bool:
+        """Return True if there is pending audio in the queue or current chunk buffer."""
+        with self._lock:
+            return not self._audio_queue.empty() or len(self._current_buffer) > 0
 
     @property
     def is_running(self) -> bool:
@@ -65,6 +71,7 @@ class SpeakerPlayer:
                 self._stream.start()
                 self._running = True
                 print(f"[SpeakerPlayer] Output stream opened ({self.sample_rate}Hz mono int16).")
+                print("[AURA Audio] Output stream opened")
             except Exception as e:
                 self._running = False
                 if self._stream is not None:
@@ -98,6 +105,7 @@ class SpeakerPlayer:
         if not pcm_bytes:
             return
 
+        should_notify_start = False
         with self._lock:
             if not self._running:
                 self.start()
@@ -106,11 +114,15 @@ class SpeakerPlayer:
             self._audio_queue.put(pcm_bytes)
             self._is_playing = True
 
-            if not was_playing and self.on_playback_started:
-                self.on_playback_started()
+            if not was_playing:
+                should_notify_start = True
+
+        if should_notify_start and self.on_playback_started:
+            self.on_playback_started()
 
     def flush(self) -> None:
         """Immediately clear all queued audio to cancel playback (barge-in / interrupt)."""
+        should_notify_end = False
         with self._lock:
             self._generation += 1
             self._current_buffer = b""
@@ -123,8 +135,10 @@ class SpeakerPlayer:
 
             if self._is_playing:
                 self._is_playing = False
-                if self.on_playback_ended:
-                    self.on_playback_ended()
+                should_notify_end = True
+
+        if should_notify_end and self.on_playback_ended:
+            self.on_playback_ended()
 
     def _audio_callback(
         self, outdata: memoryview, frames: int, time_info: dict, status: sd.CallbackFlags
@@ -148,6 +162,7 @@ class SpeakerPlayer:
             self._current_buffer = self._current_buffer[take:]
 
         # If we couldn't fill the buffer, pad with silence (zeros)
+        should_notify_end = False
         if len(out_buf) < needed_bytes:
             padding = needed_bytes - len(out_buf)
             out_buf.extend(b"\x00" * padding)
@@ -155,10 +170,14 @@ class SpeakerPlayer:
             with self._lock:
                 if self._is_playing and self._audio_queue.empty() and not self._current_buffer:
                     self._is_playing = False
-                    if self.on_playback_ended:
-                        self.on_playback_ended()
+                    should_notify_end = True
 
         outdata[:] = bytes(out_buf)
+
+        if should_notify_end:
+            print("[AURA Audio] Playback drained")
+            if self.on_playback_ended:
+                self.on_playback_ended()
 
         # Feed far-end render reference to AEC if enabled
         if self.on_render_frame and self.on_render_frame is not None:

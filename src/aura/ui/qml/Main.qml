@@ -7,9 +7,9 @@ ApplicationWindow {
     title: "AURA"
     visible: true
     width: 440
-    height: 600
+    height: 640
     minimumWidth: 380
-    minimumHeight: 520
+    minimumHeight: 560
     color: root.colorCanvas
 
     // Design Tokens (Derived from DESIGN.md)
@@ -24,6 +24,8 @@ ApplicationWindow {
     readonly property color colorAccent: "#0066cc"
     readonly property color colorAccentActive: "#2997ff"
     readonly property color colorError: "#ff453a"
+    readonly property color colorWarning: "#ff9f0a"
+    readonly property color colorSuccess: "#30d158"
     readonly property string defaultFontFamily: "Segoe UI, Inter, -apple-system, sans-serif"
 
     // Safe fallback controller properties if running isolated
@@ -34,12 +36,18 @@ ApplicationWindow {
     readonly property string latestTranscript: typeof controller !== "undefined" ? controller.latestTranscript : ""
     readonly property string latestResponse: typeof controller !== "undefined" ? controller.latestResponse : ""
 
+    // Stage 5 Confirmation Properties
+    readonly property bool isConfirmationPending: typeof controller !== "undefined" ? controller.confirmationPending : false
+    readonly property string pendingSummary: typeof controller !== "undefined" ? controller.pendingActionSummary : ""
+    readonly property string pendingToolName: typeof controller !== "undefined" ? controller.pendingToolName : ""
+    readonly property string pendingDetails: typeof controller !== "undefined" ? controller.pendingActionDetails : ""
+
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 32
+        anchors.margins: 28
         spacing: 0
 
-        // Header / Identity
+        // Header / Identity & Emergency STOP
         Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 40
@@ -53,6 +61,41 @@ ApplicationWindow {
                 font.letterSpacing: 3.0
                 color: root.colorInkMuted
             }
+
+            // Emergency STOP button visible when active
+            Rectangle {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.isAuraActive
+                width: 64
+                height: 26
+                radius: 6
+                color: stopMouseArea.containsMouse ? "#331616" : "#241818"
+                border.color: stopMouseArea.containsMouse ? root.colorError : "#552020"
+                border.width: 1
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "STOP"
+                    font.family: root.defaultFontFamily
+                    font.pixelSize: 11
+                    font.weight: Font.Bold
+                    font.letterSpacing: 1.0
+                    color: root.colorError
+                }
+
+                MouseArea {
+                    id: stopMouseArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (typeof controller !== "undefined") {
+                            controller.emergencyStop();
+                        }
+                    }
+                }
+            }
         }
 
         // Center Assistant Presence & Interactive State Control
@@ -62,18 +105,20 @@ ApplicationWindow {
 
             ColumnLayout {
                 anchors.centerIn: parent
-                spacing: 20
+                spacing: 18
 
                 // Interactive Presence Mark / Toggle Control
                 Rectangle {
                     id: presenceButton
                     Layout.alignment: Qt.AlignHCenter
-                    width: 128
-                    height: 128
-                    radius: 64
+                    width: 124
+                    height: 124
+                    radius: 62
                     color: root.colorSurface
                     border.color: {
                         if (root.auraState === "ERROR") return root.colorError;
+                        if (root.isConfirmationPending) return root.colorWarning;
+                        if (root.auraState === "EXECUTING") return root.colorSuccess;
                         if (root.auraState === "PROCESSING" || root.auraState === "SPEAKING") return root.colorAccentActive;
                         if (root.isSpeechDetected) return root.colorAccentActive;
                         if (root.isAuraActive) return root.colorAccent;
@@ -87,11 +132,16 @@ ApplicationWindow {
 
                     Rectangle {
                         anchors.centerIn: parent
-                        width: 72
-                        height: 72
-                        radius: 36
+                        width: 68
+                        height: 68
+                        radius: 34
                         color: root.colorSurfaceSubtle
-                        border.color: root.isAuraActive ? root.colorAccent : root.colorBorderSubtle
+                        border.color: {
+                            if (root.isConfirmationPending) return root.colorWarning;
+                            if (root.auraState === "EXECUTING") return root.colorSuccess;
+                            if (root.isAuraActive) return root.colorAccent;
+                            return root.colorBorderSubtle;
+                        }
                         border.width: 1
 
                         Behavior on border.color {
@@ -101,11 +151,13 @@ ApplicationWindow {
                         Rectangle {
                             id: centralPip
                             anchors.centerIn: parent
-                            width: (root.isSpeechDetected || root.auraState === "PROCESSING" || root.auraState === "SPEAKING") ? 18 : 12
-                            height: (root.isSpeechDetected || root.auraState === "PROCESSING" || root.auraState === "SPEAKING") ? 18 : 12
+                            width: (root.isSpeechDetected || root.auraState === "PROCESSING" || root.auraState === "SPEAKING" || root.auraState === "EXECUTING") ? 18 : 12
+                            height: (root.isSpeechDetected || root.auraState === "PROCESSING" || root.auraState === "SPEAKING" || root.auraState === "EXECUTING") ? 18 : 12
                             radius: width / 2
                             color: {
                                 if (root.auraState === "ERROR") return root.colorError;
+                                if (root.isConfirmationPending) return root.colorWarning;
+                                if (root.auraState === "EXECUTING") return root.colorSuccess;
                                 if (root.auraState === "PROCESSING" || root.auraState === "SPEAKING") return root.colorAccentActive;
                                 if (root.isSpeechDetected) return root.colorAccentActive;
                                 if (root.isAuraActive) return root.colorAccent;
@@ -140,17 +192,19 @@ ApplicationWindow {
                 // State Typography
                 ColumnLayout {
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: 6
+                    spacing: 4
 
                     Text {
                         Layout.alignment: Qt.AlignHCenter
                         text: root.auraState
                         font.family: root.defaultFontFamily
-                        font.pixelSize: 17
+                        font.pixelSize: 16
                         font.weight: Font.DemiBold
                         font.letterSpacing: 1.5
                         color: {
                             if (root.auraState === "ERROR") return root.colorError;
+                            if (root.isConfirmationPending) return root.colorWarning;
+                            if (root.auraState === "EXECUTING") return root.colorSuccess;
                             if (root.auraState === "PROCESSING" || root.auraState === "SPEAKING") return root.colorAccentActive;
                             if (root.isSpeechDetected) return root.colorAccentActive;
                             if (root.isAuraActive) return root.colorInk;
@@ -175,12 +229,141 @@ ApplicationWindow {
                     }
                 }
 
+                // Stage 5 Physical On-Screen Confirmation Card
+                Rectangle {
+                    id: confirmationCard
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: 340
+                    implicitHeight: confirmCol.implicitHeight + 24
+                    visible: root.isConfirmationPending
+                    radius: 12
+                    color: root.colorSurface
+                    border.color: root.colorWarning
+                    border.width: 1
+
+                    ColumnLayout {
+                        id: confirmCol
+                        anchors.fill: parent
+                        anchors.margins: 14
+                        spacing: 10
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Rectangle {
+                                width: 8
+                                height: 8
+                                radius: 4
+                                color: root.colorWarning
+                            }
+
+                            Text {
+                                text: "CONFIRMATION REQUIRED"
+                                font.family: root.defaultFontFamily
+                                font.pixelSize: 11
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.0
+                                color: root.colorWarning
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.pendingSummary
+                            font.family: root.defaultFontFamily
+                            font.pixelSize: 13
+                            font.weight: Font.DemiBold
+                            color: root.colorInk
+                            wrapMode: Text.WordWrap
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            visible: root.pendingDetails.length > 0 && root.pendingDetails !== "{}"
+                            text: root.pendingDetails
+                            font.family: root.defaultFontFamily
+                            font.pixelSize: 11
+                            font.weight: Font.Normal
+                            color: root.colorInkMuted
+                            wrapMode: Text.WordWrap
+                        }
+
+                        // Physical Click Approval Buttons (Spoken words are ignored)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 4
+                            spacing: 10
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                height: 32
+                                radius: 6
+                                color: cancelBtnMouse.containsMouse ? root.colorSurfaceSubtle : root.colorSurface
+                                border.color: root.colorBorderSubtle
+                                border.width: 1
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Cancel"
+                                    font.family: root.defaultFontFamily
+                                    font.pixelSize: 12
+                                    font.weight: Font.Medium
+                                    color: root.colorInkMuted
+                                }
+
+                                MouseArea {
+                                    id: cancelBtnMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (typeof controller !== "undefined") {
+                                            controller.rejectConfirmation();
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                height: 32
+                                radius: 6
+                                color: confirmBtnMouse.containsMouse ? "#2080e0" : root.colorAccent
+                                border.color: root.colorAccentActive
+                                border.width: 1
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Confirm"
+                                    font.family: root.defaultFontFamily
+                                    font.pixelSize: 12
+                                    font.weight: Font.DemiBold
+                                    color: "#ffffff"
+                                }
+
+                                MouseArea {
+                                    id: confirmBtnMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (typeof controller !== "undefined") {
+                                            controller.approveConfirmation();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Ephemeral Transcript Display
                 Rectangle {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: 320
-                    implicitHeight: transcriptText.implicitHeight + 20
-                    visible: root.latestTranscript.length > 0 && root.isAuraActive
+                    implicitHeight: transcriptText.implicitHeight + 18
+                    visible: root.latestTranscript.length > 0 && root.isAuraActive && !root.isConfirmationPending
                     radius: 10
                     color: root.colorSurface
                     border.color: root.colorBorder

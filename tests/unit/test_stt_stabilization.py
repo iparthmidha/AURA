@@ -57,8 +57,9 @@ def test_controller_activation_and_deactivation_lifecycle():
     state_engine = StateEngine()
     mock_stt = MagicMock()
     mock_stt.is_ready = True
+    worker = AudioWorker(device=0)
 
-    controller = AuraUIController(state_engine=state_engine, stt_client=mock_stt)
+    controller = AuraUIController(state_engine=state_engine, stt_client=mock_stt, audio_worker=worker)
 
     assert state_engine.current_state == AuraState.INACTIVE
     assert controller._audio_worker.is_running is False
