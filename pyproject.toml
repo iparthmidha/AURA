@@ -28,9 +28,11 @@ aura-diagnose = "aura.stt.diagnose:main"
 aura-configure-gemini = "aura.stt.configure:main"
 aura-gemini-stt-test = "aura.stt.gemini_test:main"
 aura-tool-test = "aura.tools.smoke_test:main"
+aura-build = "aura.build.release:main"
 
 [dependency-groups]
 dev = [
+    "pyinstaller>=6.5.0",
     "pytest>=8.0.0",
     "pytest-qt>=4.4.0",
 ]

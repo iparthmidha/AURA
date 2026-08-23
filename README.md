@@ -187,66 +187,62 @@ All capability areas listed below represent planned roadmap items and are not cu
 
 ---
 
-## V1 Exclusions
+## V1 Capabilities
 
-The following capabilities are explicitly out of scope for the initial V1 release:
-* Mobile companion applications (iOS / Android)
-* Smartphone integration or device mirroring
-* Smart-home and IoT device automation
-* Multi-user profiles and account separation
-* Biometric voice-owner identification
+* **Voice-First Interaction:** Exclusive voice prompt and conversation via streaming Gemini Live (`gemini-3.1-flash-live-preview`).
+* **Authoritative Privacy:** Strict ACTIVE / INACTIVE master state; zero mic capture, zero buffering when INACTIVE.
+* **Deterministic Windows Control:** Launch and focus apps, literal SendInput typing (Unicode, Hindi, Hinglish), volume control, and window inspection.
+* **Safe Filesystem & Browser Tools:** Sandboxed file discovery, revealing in Explorer, and browser navigation.
+* **Structured Semantic Memory:** Local SQLite long-term fact memory with secret filtering and user confirmation for clearing.
+* **One-Time Reminders & Timers:** Fire-once local countdown timers, alarms, and reminders.
+* **Security & Permission Gate:** Visual on-screen confirmation for sensitive actions; Emergency STOP; single-instance protection.
+
+---
+
+## Explicit V1 Exclusions
+
+The following capabilities are strictly out of scope for V1:
+* Screen understanding / screenshot capture / vision analysis
+* Arbitrary shell / cmd.exe / PowerShell execution
+* Destructive file or folder deletion
 * Recurring scheduled automation (cron-style tasks)
+* Autonomous background agents
+* Mobile companion applications (iOS / Android)
+* Smart-home and IoT device automation
 
 ---
 
-## Technical Decisions Still Open
+## Development & Build Commands
 
-### Locked Technology Stack
-The foundational runtimes, frameworks, and engines are permanently locked in [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md).
+### Running in Development
+```powershell
+# Launch Native UI from source
+& "C:\projects\AURA\.venv\Scripts\python.exe" -m aura.app.main
 
-### Benchmark / Configuration Decisions Still Open
-The following model checkpoints and hardware-tuning parameters remain intentionally open and will be evaluated empirically during implementation:
+# Configure Gemini API Key (stored securely in Windows Credential Manager)
+& "C:\projects\AURA\.venv\Scripts\python.exe" -m aura.stt.configure
 
-* Exact `faster-whisper` STT model checkpoint and latency tuning parameters
-* Exact local LLM model weights, GGUF quantization format, context window size, and GPU offload layer allocation
-* Exact Qwen3-TTS checkpoint and masculine acoustic voice profile
-* Initial default Cloud AI reasoning provider adapter
-* Silero VAD sensitivity and WebRTC AEC3 preprocessing thresholds
-* Default global keyboard shortcuts
+# Execute Unit & Integration Test Suite (201 tests)
+& "C:\projects\AURA\.venv\Scripts\python.exe" -m pytest -v
+```
 
----
+### Production Release Build
+```powershell
+# Run Preflights & Build Standalone Windows Distribution (dist/AURA/AURA.exe)
+& "C:\projects\AURA\.venv\Scripts\python.exe" -m aura.build.release
+# or
+uv run aura-build
+```
 
-## Development & Testing
-
-### Running AURA
-* **Launch Native UI:**
-  ```powershell
-  & "C:\projects\AURA\.venv\Scripts\python.exe" -m aura.app.main
-  # or
-  & "C:\Users\LENOVO\.local\bin\uv.exe" run aura
-  ```
-
-* **Interactive Gemini Live Voice Test (CLI Smoke Test):**
-  ```powershell
-  & "C:\projects\AURA\.venv\Scripts\python.exe" -m aura.ai.live.smoke_test
-  # or
-  & "C:\Users\LENOVO\.local\bin\uv.exe" run aura-live-test
-  ```
-
-* **Configure Gemini API Key:**
-  ```powershell
-  & "C:\projects\AURA\.venv\Scripts\python.exe" -m aura.stt.configure
-  # or
-  & "C:\Users\LENOVO\.local\bin\uv.exe" run aura-configure-gemini
-  ```
-
-* **Execute Test Suite:**
-  ```powershell
-  & "C:\projects\AURA\.venv\Scripts\python.exe" -m pytest -v
-  ```
+### Release Artifacts & Paths
+* **Standalone Executable:** `dist/AURA/AURA.exe`
+* **Inno Setup Installer Script:** `installer.iss` (Compiles with Inno Setup `ISCC.exe` to `release/AURA_Setup_v0.1.0.exe`)
+* **Per-User Database:** `%LOCALAPPDATA%\AURA\data\aura.db`
+* **Per-User Technical Logs:** `%LOCALAPPDATA%\AURA\logs\aura.log`
+* **Per-User State:** `%LOCALAPPDATA%\AURA\state\`
 
 ---
 
 ## License
 
-License: Not yet selected.
+Proprietary / All rights reserved.

@@ -19,8 +19,9 @@ htmlcov/
 .nox/
 
 # Distribution / Packaging
-dist/
-build/
+/dist/
+/build/
+/release/
 *.egg-info/
 .eggs/
 
@@ -40,6 +41,7 @@ build/
 models/
 *.gguf
 *.onnx
+!src/aura/voice/assets/*.onnx
 *.bin
 *.pt
 *.safetensors
@@ -48,3 +50,5 @@ models/
 logs/
 data/
 *.log
+*.db
+*.sqlite

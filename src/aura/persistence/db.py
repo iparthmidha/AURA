@@ -9,19 +9,9 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from aura.persistence.models import Base
+from aura.core.paths import get_default_db_path
 
 logger = logging.getLogger(__name__)
-
-
-def get_default_db_path() -> Path:
-    """Return default per-user database path in %LOCALAPPDATA%/AURA/aura.db."""
-    local_app_data = os.environ.get("LOCALAPPDATA")
-    if local_app_data:
-        base_dir = Path(local_app_data) / "AURA"
-    else:
-        base_dir = Path.home() / ".aura"
-    base_dir.mkdir(parents=True, exist_ok=True)
-    return base_dir / "aura.db"
 
 
 class DatabaseManager:

@@ -23,7 +23,8 @@ class SileroVAD:
         on_speech_ended: Optional[Callable[[float, int], None]] = None,
     ) -> None:
         if model_path is None:
-            model_path = Path(__file__).parent / "assets" / "silero_vad.onnx"
+            from aura.core.paths import get_resource_path
+            model_path = get_resource_path(Path("voice") / "assets" / "silero_vad.onnx")
 
         if not model_path.is_file():
             raise FileNotFoundError(f"Silero VAD ONNX model not found at {model_path}")
