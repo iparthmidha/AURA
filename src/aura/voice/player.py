@@ -86,19 +86,27 @@ class SpeakerPlayer:
                 raise
 
     def stop(self) -> None:
-        """Stop output stream and release audio hardware."""
+        """Stop and close the sounddevice output stream."""
         with self._lock:
+            if not self._running:
+                return
             self._running = False
-            self.flush()
-            if self._stream is not None:
+            self._is_playing = False
+
+        self.flush()
+
+        with self._lock:
+            if self._stream:
                 try:
                     self._stream.stop()
                     self._stream.close()
-                except Exception as e:
-                    print(f"[SpeakerPlayer] Error closing output stream: {e}")
-                finally:
-                    self._stream = None
-            print("[SpeakerPlayer] Output stream closed.")
+                except Exception:
+                    pass
+                self._stream = None
+
+    def shutdown(self) -> None:
+        """Alias to stop() for clean teardown."""
+        self.stop()
 
     def play_chunk(self, pcm_bytes: bytes) -> None:
         """Enqueue PCM16 audio bytes for playback."""
@@ -119,6 +127,10 @@ class SpeakerPlayer:
 
         if should_notify_start and self.on_playback_started:
             self.on_playback_started()
+
+    def write(self, pcm_bytes: bytes) -> None:
+        """Alias to play_chunk for stream writer interfaces."""
+        self.play_chunk(pcm_bytes)
 
     def flush(self) -> None:
         """Immediately clear all queued audio to cancel playback (barge-in / interrupt)."""

@@ -1,4 +1,6 @@
-"""AURA Stage 5 & 6 Safe Tool Framework package exports."""
+"""AURA Stage 5, 6 & 7 Safe Tool Framework package exports."""
+
+from typing import Optional
 
 from aura.tools.base import BaseTool, ToolCategory, RiskPolicy, ToolResult
 from aura.tools.registry import ToolRegistry, DuplicateToolError
@@ -36,11 +38,31 @@ from aura.tools.builtins import (
     BrowserClickTool,
     BrowserTypeTool,
     BrowserPressEnterTool,
+    # Stage 7 Memory
+    RememberTool,
+    RecallMemoriesTool,
+    ListMemoriesTool,
+    ForgetMemoryTool,
+    UpdateMemoryTool,
+    ClearAllMemoriesTool,
+    # Stage 7 Reminders
+    CreateReminderTool,
+    CreateTimerTool,
+    CreateAlarmTool,
+    ListRemindersTool,
+    CancelReminderTool,
 )
+from aura.memory.service import MemoryService
+from aura.reminders.service import ReminderService
+from aura.persistence.db import DatabaseManager
 
 
-def create_default_tool_registry() -> ToolRegistry:
-    """Create and initialize the standard default ToolRegistry with all built-in Stage 5 & Stage 6 tools."""
+def create_default_tool_registry(
+    db_manager: Optional[DatabaseManager] = None,
+    memory_service: Optional[MemoryService] = None,
+    reminder_service: Optional[ReminderService] = None,
+) -> ToolRegistry:
+    """Create and initialize the standard default ToolRegistry with all built-in Stage 5, 6 & 7 tools."""
     registry = ToolRegistry()
 
     # Stage 5 Diagnostics
@@ -81,6 +103,29 @@ def create_default_tool_registry() -> ToolRegistry:
     registry.register(BrowserClickTool())
     registry.register(BrowserTypeTool())
     registry.register(BrowserPressEnterTool())
+
+    # Stage 7 Structured Long-Term Memory
+    if memory_service is None:
+        db = db_manager or DatabaseManager()
+        memory_service = MemoryService(db_manager=db)
+
+    registry.register(RememberTool(memory_service=memory_service))
+    registry.register(RecallMemoriesTool(memory_service=memory_service))
+    registry.register(ListMemoriesTool(memory_service=memory_service))
+    registry.register(ForgetMemoryTool(memory_service=memory_service))
+    registry.register(UpdateMemoryTool(memory_service=memory_service))
+    registry.register(ClearAllMemoriesTool(memory_service=memory_service))
+
+    # Stage 7 Reminders, Timers & Alarms
+    if reminder_service is None:
+        db = db_manager or DatabaseManager()
+        reminder_service = ReminderService(db_manager=db)
+
+    registry.register(CreateReminderTool(reminder_service=reminder_service))
+    registry.register(CreateTimerTool(reminder_service=reminder_service))
+    registry.register(CreateAlarmTool(reminder_service=reminder_service))
+    registry.register(ListRemindersTool(reminder_service=reminder_service))
+    registry.register(CancelReminderTool(reminder_service=reminder_service))
 
     return registry
 
@@ -126,4 +171,17 @@ __all__ = [
     "BrowserClickTool",
     "BrowserTypeTool",
     "BrowserPressEnterTool",
+    # Stage 7 Memory
+    "RememberTool",
+    "RecallMemoriesTool",
+    "ListMemoriesTool",
+    "ForgetMemoryTool",
+    "UpdateMemoryTool",
+    "ClearAllMemoriesTool",
+    # Stage 7 Reminders
+    "CreateReminderTool",
+    "CreateTimerTool",
+    "CreateAlarmTool",
+    "ListRemindersTool",
+    "CancelReminderTool",
 ]

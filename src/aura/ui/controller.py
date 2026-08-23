@@ -1,5 +1,6 @@
-"""UI Controller bridging Core StateEngine, AudioWorker, GeminiLiveClient, SpeakerPlayer, and ToolCoordinator with QML."""
+"""UI Controller bridging Core StateEngine, AudioWorker, GeminiLiveClient, SpeakerPlayer, ToolCoordinator, and Stage 7 Services with QML."""
 
+import json
 import logging
 from typing import Any, Optional
 import numpy as np
@@ -18,12 +19,17 @@ from aura.security.permission import PermissionEngine
 from aura.security.confirmation import ConfirmationEngine, PendingConfirmation
 from aura.tools.coordinator import ToolCoordinator
 from aura.tools.audit import AuditSink, InMemoryAuditSink
+from aura.persistence.db import DatabaseManager
+from aura.persistence.audit import PersistentAuditSink
+from aura.settings.service import SettingsService
+from aura.memory.service import MemoryService
+from aura.reminders.service import ReminderService
 
 logger = logging.getLogger(__name__)
 
 
 class AuraUIController(QObject):
-    """QObject controller exposed to QML providing authoritative state, Live voice, and Stage 5 tool execution."""
+    """QObject controller exposed to QML providing authoritative state, Live voice, tools, and Stage 7 persistence."""
 
     stateChanged = Signal()
     speechDetectedChanged = Signal()
@@ -32,6 +38,11 @@ class AuraUIController(QObject):
     latestResponseChanged = Signal()
     confirmationPendingChanged = Signal()
     pendingConfirmationInfoChanged = Signal()
+
+    # Stage 7 Signals
+    settingsChanged = Signal()
+    reminderFired = Signal(str, str, str)
+    reminderStateChanged = Signal()
 
     def __init__(
         self,
@@ -44,6 +55,10 @@ class AuraUIController(QObject):
         confirmation_engine: Optional[ConfirmationEngine] = None,
         tool_coordinator: Optional[ToolCoordinator] = None,
         audit_sink: Optional[AuditSink] = None,
+        db_manager: Optional[DatabaseManager] = None,
+        settings_service: Optional[SettingsService] = None,
+        memory_service: Optional[MemoryService] = None,
+        reminder_service: Optional[ReminderService] = None,
         stt_client: Optional[STTProvider] = None,
         parent: Optional[QObject] = None,
     ) -> None:
@@ -59,13 +74,30 @@ class AuraUIController(QObject):
         self._model_turn_active: bool = False
         self._server_turn_complete: bool = False
 
-        # Stage 5 Tool Framework & Security Components
-        self._tool_registry = tool_registry or create_default_tool_registry()
+        # Stage 7 Database & Services
+        self._db = db_manager or DatabaseManager()
+        self._settings = settings_service or SettingsService(db_manager=self._db)
+        self._memory = memory_service or MemoryService(db_manager=self._db, settings_service=self._settings)
+        self._reminder = reminder_service or ReminderService(
+            db_manager=self._db,
+            settings_service=self._settings,
+            on_reminder_fired=self._on_reminder_fired,
+        )
+        self._reminder.start()
+
+        # Stage 5/7 Audit Sink
+        self._audit_sink = audit_sink or PersistentAuditSink(db_manager=self._db)
+
+        # Stage 5/6/7 Tool Framework & Security Components
+        self._tool_registry = tool_registry or create_default_tool_registry(
+            db_manager=self._db,
+            memory_service=self._memory,
+            reminder_service=self._reminder,
+        )
         self._permission_engine = permission_engine or PermissionEngine()
         self._confirmation_engine = confirmation_engine or ConfirmationEngine(
             on_pending_changed=self._on_confirmation_pending_changed
         )
-        self._audit_sink = audit_sink or InMemoryAuditSink()
 
         # Confirmation State for UI
         self._confirmation_pending: bool = False
@@ -73,6 +105,11 @@ class AuraUIController(QObject):
         self._pending_tool_name: str = ""
         self._pending_action_summary: str = ""
         self._pending_action_details: str = ""
+
+        # Stage 7 Reminder UI State
+        self._active_reminder_title: str = ""
+        self._active_reminder_type: str = ""
+        self._has_active_reminder: bool = False
 
         # Tool Coordinator
         self._tool_coordinator = tool_coordinator or ToolCoordinator(
@@ -181,6 +218,32 @@ class AuraUIController(QObject):
         """Return details/parameters of current pending confirmation action."""
         return self._pending_action_details
 
+    # --- Stage 7 Properties ---
+
+    @Property(bool, notify=settingsChanged)
+    def memoryEnabled(self) -> bool:
+        return self._settings.is_memory_enabled()
+
+    @Property(bool, notify=settingsChanged)
+    def reminderSoundEnabled(self) -> bool:
+        return self._settings.is_reminder_sound_enabled()
+
+    @Property(bool, notify=settingsChanged)
+    def notificationPreviewEnabled(self) -> bool:
+        return self._settings.is_notification_preview_enabled()
+
+    @Property(bool, notify=reminderStateChanged)
+    def hasActiveReminder(self) -> bool:
+        return self._has_active_reminder
+
+    @Property(str, notify=reminderStateChanged)
+    def activeReminderTitle(self) -> str:
+        return self._active_reminder_title
+
+    @Property(str, notify=reminderStateChanged)
+    def activeReminderType(self) -> str:
+        return self._active_reminder_type
+
     # --- QML Slots ---
 
     @Slot()
@@ -224,279 +287,280 @@ class AuraUIController(QObject):
         """Explicitly deactivate AURA into INACTIVE state."""
         self._model_turn_active = False
         self._server_turn_complete = False
-        self._tool_coordinator.cancel_active(reason="User deactivated")
         self._speaker_player.flush()
-        self._speaker_player.stop()
-        self._audio_worker.stop()
-        self._live_client.disconnect()
-        if self._stt_client is not None:
+        if self._stt_client:
             self._stt_client.cancel_active()
-        self._state_engine.deactivate(reason="User clicked deactivate")
-
-    @Slot()
-    def approveConfirmation(self) -> None:
-        """Physically approve the active pending tool action."""
-        if self._pending_action_id:
-            print(f"[AuraUIController] User physically approved action {self._pending_action_id}")
-            self._confirmation_engine.resolve(self._pending_action_id, approved=True)
-
-    @Slot()
-    def rejectConfirmation(self) -> None:
-        """Physically reject/cancel the active pending tool action."""
-        if self._pending_action_id:
-            print(f"[AuraUIController] User physically rejected action {self._pending_action_id}")
-            self._confirmation_engine.resolve(self._pending_action_id, approved=False)
+        self._live_client.disconnect()
+        if self._state_engine.current_state != AuraState.INACTIVE:
+            self._state_engine.deactivate(reason="User toggle")
 
     @Slot()
     def emergencyStop(self) -> None:
-        """Trigger Emergency STOP: immediately cancels all tool work, flushes audio, and resets to LISTENING."""
-        print("[AURA] >>> EMERGENCY STOP TRIGGERED <<<")
+        """Global Emergency Stop: aborts tools, flushes audio, resets to LISTENING."""
+        print("[AuraUIController] Global Emergency Stop triggered!")
         self._model_turn_active = False
         self._server_turn_complete = False
-        self._tool_coordinator.cancel_active(reason="Emergency Stop")
+        self._confirmation_engine.cancel_pending("Global Emergency Stop")
         self._speaker_player.flush()
-
-        if self._state_engine.is_active and self._state_engine.current_state != AuraState.ERROR:
-            try:
-                self._state_engine.transition_to(AuraState.LISTENING, reason="Emergency Stop triggered")
-            except Exception as e:
-                logger.debug("Emergency Stop transition to LISTENING: %s", e)
-
-        self._status_message = "Emergency Stop triggered. Ready."
-        self.statusMessageChanged.emit()
-
-    def shutdown(self) -> None:
-        """Clean shutdown of all worker pipelines and state engine."""
-        self._model_turn_active = False
-        self._server_turn_complete = False
-        self._tool_coordinator.cancel_active(reason="Application shutdown")
-        self._speaker_player.stop()
-        self._audio_worker.stop()
+        if self._stt_client:
+            self._stt_client.cancel_active()
         self._live_client.disconnect()
-        if self._stt_client is not None:
-            self._stt_client.shutdown()
-        self._state_engine.deactivate(reason="Application shutdown")
-
-    # --- State Engine Listeners ---
-
-    def _on_state_engine_changed(
-        self, old_state: AuraState, new_state: AuraState, reason: str
-    ) -> None:
-        """Respond to authoritative state machine transitions."""
-        print(f"[AURA State] {old_state.value} -> {new_state.value} ({reason})")
-
-        if new_state == AuraState.LISTENING:
-            self._status_message = "Listening for voice input..."
+        if self._state_engine.current_state != AuraState.INACTIVE:
             try:
-                self._audio_worker.start()
-                self._audio_worker.resume()
-            except Exception as e:
-                self._status_message = f"Audio capture error: {e}"
-                self._state_engine.set_error(reason=str(e))
+                self._state_engine.transition_to(AuraState.LISTENING, reason="Global Emergency Stop")
+            except Exception:
+                pass
 
-        elif new_state == AuraState.PROCESSING:
-            self._speech_detected = False
-            self._status_message = "Processing request..."
+    @Slot()
+    def approveConfirmation(self) -> None:
+        """User clicked visible physical on-screen Confirm button."""
+        print(f"[AuraUIController] Physical confirmation approved for action {self._pending_action_id}")
+        self._confirmation_engine.resolve(action_id=self._pending_action_id, approved=True)
 
-        elif new_state == AuraState.EXECUTING:
-            self._speech_detected = False
-            self._status_message = "Executing safe action..."
+    @Slot()
+    def rejectConfirmation(self) -> None:
+        """User clicked visible physical on-screen Cancel button."""
+        print(f"[AuraUIController] Physical confirmation rejected for action {self._pending_action_id}")
+        self._confirmation_engine.resolve(action_id=self._pending_action_id, approved=False)
 
-        elif new_state == AuraState.SPEAKING:
-            self._speech_detected = False
-            self._status_message = "Speaking response..."
+    # --- Stage 7 Settings & Memory Slots ---
 
-        elif new_state == AuraState.INACTIVE:
-            self._speech_detected = False
-            self._model_turn_active = False
-            self._server_turn_complete = False
-            self._status_message = "Microphone and system actions isolated"
-            self._tool_coordinator.cancel_active(reason="AURA became INACTIVE")
-            self._audio_worker.stop()
-            self._speaker_player.flush()
-            self._speaker_player.stop()
-            self._live_client.disconnect()
-            if self._stt_client is not None:
-                self._stt_client.cancel_active()
+    @Slot(bool)
+    def setMemoryEnabled(self, enabled: bool) -> None:
+        self._settings.set("memory_enabled", enabled)
+        self.settingsChanged.emit()
 
-        elif new_state == AuraState.ERROR:
-            self._speech_detected = False
-            self._model_turn_active = False
-            self._server_turn_complete = False
-            self._status_message = f"Error: {reason}"
-            self._tool_coordinator.cancel_active(reason="AURA error")
-            self._audio_worker.stop()
-            self._speaker_player.flush()
-            self._speaker_player.stop()
-            self._live_client.disconnect()
-            if self._stt_client is not None:
-                self._stt_client.cancel_active()
+    @Slot(bool)
+    def setReminderSoundEnabled(self, enabled: bool) -> None:
+        self._settings.set("reminder_sound_enabled", enabled)
+        self.settingsChanged.emit()
 
-        self.stateChanged.emit()
+    @Slot(bool)
+    def setNotificationPreviewEnabled(self, enabled: bool) -> None:
+        self._settings.set("notification_preview_enabled", enabled)
+        self.settingsChanged.emit()
+
+    @Slot(result=str)
+    def getSavedMemoriesJson(self) -> str:
+        """Return all active memories serialized as JSON for QML."""
+        memories = self._memory.list_memories()
+        return json.dumps(memories)
+
+    @Slot(str, result=bool)
+    def deleteMemory(self, memory_id: str) -> bool:
+        """Delete specific memory from QML interface."""
+        return self._memory.forget(memory_id)
+
+    @Slot()
+    def dismissActiveReminder(self) -> None:
+        """Dismiss current reminder toast/notification in UI."""
+        self._has_active_reminder = False
+        self._active_reminder_title = ""
+        self._active_reminder_type = ""
+        self.reminderStateChanged.emit()
+
+    def _on_reminder_fired(self, reminder_dict: dict) -> None:
+        """Handle fired reminder event from ReminderService."""
+        title = reminder_dict.get("title", "Reminder")
+        due_at = reminder_dict.get("due_at", "")
+        rem_type = reminder_dict.get("reminder_type", "REMINDER")
+        logger.info("[AuraUIController] Reminder due: %s", title)
+
+        self._has_active_reminder = True
+        self._active_reminder_title = title
+        self._active_reminder_type = rem_type
+        self.reminderStateChanged.emit()
+        self.reminderFired.emit(title, due_at, rem_type)
+
+    # --- Tool Execution & Lifecycle Callbacks ---
+
+    def _on_tool_started(self, action_id: str, tool_name: str) -> None:
+        """Handle tool execution start."""
+        self._status_message = f"Executing: {tool_name}"
         self.statusMessageChanged.emit()
-        self.speechDetectedChanged.emit()
 
-    # --- Confirmation Engine Callbacks ---
+    def _on_tool_finished(self, result: Any, *args, **kwargs) -> None:
+        """Handle tool execution complete."""
+        tool_name = getattr(result, "tool_name", str(result))
+        verified = getattr(result, "verified", False)
+        success = getattr(result, "success", False)
+
+        status = "Verified" if verified else ("Succeeded" if success else "Failed")
+        self._status_message = f"{tool_name}: {status}"
+        self.statusMessageChanged.emit()
 
     def _on_confirmation_pending_changed(self, pending: Optional[PendingConfirmation]) -> None:
-        """Handle pending confirmation lifecycle changes from ConfirmationEngine."""
+        """Handle confirmation engine state change."""
         if pending is not None:
             self._confirmation_pending = True
             self._pending_action_id = pending.action_id
             self._pending_tool_name = pending.tool_name
             self._pending_action_summary = pending.summary
-            self._pending_action_details = str(pending.args_dict)
-            self._status_message = f"Confirmation required: {pending.summary}"
+            self._pending_action_details = str(getattr(pending, "args_dict", ""))
         else:
             self._confirmation_pending = False
             self._pending_action_id = ""
             self._pending_tool_name = ""
             self._pending_action_summary = ""
             self._pending_action_details = ""
-            if self._state_engine.is_active and not self._model_turn_active:
-                self._status_message = "Listening for voice input..."
 
         self.confirmationPendingChanged.emit()
         self.pendingConfirmationInfoChanged.emit()
+
+    # --- State Machine Listener ---
+
+    def _on_state_engine_changed(self, old_state: AuraState, new_state: AuraState, reason: str) -> None:
+        """Respond to StateEngine state changes."""
+        logger.info("[AuraUIController] State change: %s -> %s (reason: %s)", old_state.value, new_state.value, reason)
+
+        if new_state == AuraState.LISTENING:
+            self._audio_worker.start()
+            self._status_message = "Listening..."
+        elif new_state == AuraState.PROCESSING:
+            self._status_message = "Thinking..."
+        elif new_state == AuraState.EXECUTING:
+            pass  # Status updated by _on_tool_started
+        elif new_state == AuraState.SPEAKING:
+            self._status_message = "Speaking..."
+        elif new_state == AuraState.INACTIVE:
+            self._audio_worker.stop()
+            self._speaker_player.flush()
+            if hasattr(self._speaker_player, "stop"):
+                self._speaker_player.stop()
+            self._status_message = "Microphone and system actions isolated"
+        elif new_state == AuraState.ERROR:
+            self._audio_worker.stop()
+            self._speaker_player.flush()
+            self._status_message = f"Error: {reason}"
+
+        self.stateChanged.emit()
         self.statusMessageChanged.emit()
 
-    # --- Tool Coordinator Callbacks ---
-
-    def _on_tool_started(self, action_id: str, tool_name: str) -> None:
-        """Tool execution started."""
-        self._status_message = f"Executing {tool_name}..."
-        self.statusMessageChanged.emit()
-
-    def _on_tool_finished(self, result: Any) -> None:
-        """Tool execution finished."""
-        pass
-
-    # --- Gemini Live Callbacks ---
+    # --- Gemini Live Client Callbacks ---
 
     def _on_live_session_ready(self) -> None:
-        """Live session connection established and ready for audio streaming."""
-        print("[AuraUIController] Gemini Live session ready.")
-        if self._state_engine.current_state == AuraState.INACTIVE:
+        """Handle Gemini Live WebSocket session ready."""
+        print("[AuraUIController] Gemini Live session established. Transitioning to LISTENING.")
+        if self._state_engine.current_state != AuraState.LISTENING:
             try:
                 self._state_engine.activate()
             except Exception as e:
-                print(f"[AuraUIController] State activation failed: {e}")
+                logger.error("[AuraUIController] Activation transition failed: %s", e)
 
     def _on_live_input_transcript(self, text: str) -> None:
-        """Live user speech recognized by Gemini."""
-        if not text:
-            return
-        print(f'[AURA Live User Transcript] "{text}"')
+        """Handle real-time recognized user input transcript."""
         self._latest_transcript = text
         self.latestTranscriptChanged.emit()
 
     def _on_live_output_transcript(self, text: str) -> None:
-        """Live model response transcript received."""
-        if not text:
-            return
-        print(f'[AURA Live Response Transcript] "{text}"')
+        """Handle real-time model response text."""
         self._latest_response = text
         self.latestResponseChanged.emit()
 
     def _on_live_audio_chunk(self, pcm_bytes: bytes) -> None:
-        """Receive model audio chunk and play through speaker."""
-        if not self._state_engine.is_active:
-            return
-
-        self._model_turn_active = True
+        """Queue native 24kHz PCM16 audio chunk from Gemini Live."""
         print(f"[AURA Audio] Speaker chunk queued: {len(pcm_bytes)} bytes")
+        if hasattr(self._speaker_player, "play_chunk"):
+            self._speaker_player.play_chunk(pcm_bytes)
+        elif hasattr(self._speaker_player, "write"):
+            self._speaker_player.write(pcm_bytes)
 
-        # Transition to SPEAKING state if currently in LISTENING, PROCESSING, or EXECUTING
         if self._state_engine.current_state in (AuraState.LISTENING, AuraState.PROCESSING, AuraState.EXECUTING):
             try:
-                if self._state_engine.current_state == AuraState.LISTENING:
-                    self._state_engine.transition_to(AuraState.PROCESSING, reason="Response arriving")
-                self._state_engine.transition_to(AuraState.SPEAKING, reason="Model speaking response")
+                self._state_engine.transition_to(
+                    AuraState.SPEAKING, reason="First response audio chunk received"
+                )
             except Exception as e:
-                logger.debug("State transition to SPEAKING failed: %s", e)
-
-        self._speaker_player.play_chunk(pcm_bytes)
+                logger.debug("Transition to SPEAKING failed: %s", e)
 
     def _on_live_turn_complete(self) -> None:
-        """Model turn generation complete from server."""
+        """Gemini finished streaming turn output."""
         print("[AURA Live] Turn generation complete.")
         self._server_turn_complete = True
-
-        # Transition back to LISTENING ONLY if speaker playback has fully drained
-        if not self._speaker_player.is_playing and not self._speaker_player.has_buffered_audio:
+        if not self._speaker_player.has_buffered_audio:
             if self._state_engine.current_state in (AuraState.SPEAKING, AuraState.PROCESSING, AuraState.EXECUTING):
                 self._model_turn_active = False
                 self._server_turn_complete = False
                 try:
-                    self._state_engine.transition_to(AuraState.LISTENING, reason="Speech output finished")
+                    self._state_engine.transition_to(AuraState.LISTENING, reason="Turn complete & audio drained")
                 except Exception as e:
-                    logger.debug("State transition back to LISTENING failed: %s", e)
+                    logger.debug("Transition from SPEAKING to LISTENING failed: %s", e)
 
     def _on_live_interrupted(self) -> None:
-        """Server detected user barge-in."""
-        print("[AURA Live] Interruption detected by server. Flushing speaker.")
+        """Handle server-side barge-in interruption from Gemini Live."""
+        print("[AuraUIController] Gemini Live interrupted by user. Flushing speaker.")
         self._model_turn_active = False
         self._server_turn_complete = False
         self._speaker_player.flush()
-        if self._state_engine.current_state in (AuraState.SPEAKING, AuraState.EXECUTING, AuraState.PROCESSING):
+        if self._state_engine.current_state != AuraState.LISTENING:
             try:
-                self._state_engine.transition_to(AuraState.LISTENING, reason="Server barge-in")
+                self._state_engine.transition_to(AuraState.LISTENING, reason="User interrupted model")
             except Exception as e:
                 logger.debug("Transition to LISTENING failed: %s", e)
 
-    async def _on_live_tool_call(
-        self, function_calls: list[types.FunctionCall]
-    ) -> list[types.FunctionResponse]:
-        """Handle incoming tool calls from Gemini Live, execute safely, and format responses."""
-        responses: list[types.FunctionResponse] = []
-        for call in function_calls:
-            args_dict = call.args if isinstance(call.args, dict) else {}
-            # Sanitize args for logging (no secrets / truncate large text)
-            sanitized_args = {k: v if len(str(v)) < 100 else str(v)[:97] + "..." for k, v in args_dict.items()}
-            print(f"[AURA Tool Call] {call.name} {sanitized_args}")
+    async def _on_live_tool_call(self, tool_call: Any) -> list[types.FunctionResponse]:
+        """Handle tool invocation request from Gemini Live."""
+        if hasattr(tool_call, "function_calls"):
+            calls = tool_call.function_calls
+        elif isinstance(tool_call, list):
+            calls = tool_call
+        else:
+            calls = [tool_call]
 
-            result = await self._tool_coordinator.execute_call_async(
-                call_id=call.id,
-                tool_name=call.name,
-                raw_args=args_dict,
+        print(f"[AuraUIController] Tool call received: {len(calls)} calls")
+
+        responses = []
+        for call in calls:
+            name = getattr(call, "name", "")
+            call_id = getattr(call, "id", None) or "call_0"
+            args = getattr(call, "args", {}) or {}
+            print(f"[AURA Tool Call] {name} {args}")
+
+            tool_result = await self._tool_coordinator.execute_call_async(
+                call_id=call_id,
+                tool_name=name,
+                raw_args=args,
             )
-            response_dict = result.to_gemini_response()
-            if result.success:
-                print(f"[AURA Tool Result] {call.name} success=true verified={result.verified}")
-            else:
-                err = result.error_message or result.error_code or "Unknown error"
-                print(f"[AURA Tool Result] {call.name} success=false error={err}")
+            print(f"[AURA Tool Result] {name} success={tool_result.success} verified={tool_result.verified}")
+
+            response_payload = {
+                "success": tool_result.success,
+                "verified": tool_result.verified,
+                "message": tool_result.user_message,
+                "payload": tool_result.payload or {},
+            }
+            if not tool_result.success:
+                response_payload["error_code"] = tool_result.error_code
+                response_payload["error_message"] = tool_result.error_message
 
             responses.append(
                 types.FunctionResponse(
-                    name=call.name,
-                    id=call.id,
-                    response=response_dict,
+                    name=name,
+                    id=call_id,
+                    response=response_payload,
                 )
             )
 
-        # Transition to PROCESSING while Gemini Live generates the subsequent spoken response
-        if self._state_engine.is_active and self._state_engine.current_state == AuraState.EXECUTING:
+        if self._state_engine.current_state == AuraState.EXECUTING:
             try:
                 self._state_engine.transition_to(
                     AuraState.PROCESSING, reason="Tool execution complete, awaiting model response"
                 )
             except Exception as e:
-                logger.debug("Transition to PROCESSING after tool: %s", e)
+                logger.debug("Transition from EXECUTING to PROCESSING failed: %s", e)
 
         return responses
 
-    def _on_live_error(self, error_message: str) -> None:
-        """Handle Live connection or streaming error."""
-        print(f"[AURA Live] Error: {error_message}")
+    def _on_live_error(self, error: Exception) -> None:
+        """Handle Gemini Live error."""
+        print(f"[AuraUIController] Gemini Live error: {error}")
         self._model_turn_active = False
         self._server_turn_complete = False
-        if self._state_engine.is_active:
-            self._state_engine.set_error(reason=error_message)
+        self._state_engine.set_error(reason=f"Gemini Live error: {error}")
 
     def _on_live_close(self) -> None:
-        """Live connection closed."""
-        print("[AURA Live] Connection closed.")
+        """Handle Gemini Live connection close."""
+        print("[AuraUIController] Gemini Live connection closed.")
         self._model_turn_active = False
         self._server_turn_complete = False
         if self._state_engine.is_active and self._state_engine.current_state != AuraState.ERROR:
@@ -572,7 +636,6 @@ class AuraUIController(QObject):
 
     def _on_speaker_ended(self) -> None:
         """Speaker output finished playing queued audio."""
-        # Only transition back to LISTENING if Gemini has actually finished generating the full turn
         if self._server_turn_complete and not self._speaker_player.has_buffered_audio:
             if self._state_engine.current_state in (AuraState.SPEAKING, AuraState.PROCESSING, AuraState.EXECUTING):
                 self._model_turn_active = False
@@ -589,3 +652,19 @@ class AuraUIController(QObject):
     def _on_speaker_error(self, error: Exception) -> None:
         """Handle speaker device error."""
         print(f"[AuraUIController] Speaker error: {error}")
+
+    def shutdown(self) -> None:
+        """Teardown controller resources."""
+        self.deactivate()
+        if hasattr(self, "_reminder") and self._reminder:
+            self._reminder.stop()
+        if hasattr(self, "_speaker_player") and self._speaker_player:
+            if hasattr(self._speaker_player, "shutdown"):
+                self._speaker_player.shutdown()
+            elif hasattr(self._speaker_player, "stop"):
+                self._speaker_player.stop()
+        if hasattr(self, "_audio_worker") and self._audio_worker:
+            if hasattr(self._audio_worker, "shutdown"):
+                self._audio_worker.shutdown()
+            elif hasattr(self._audio_worker, "stop"):
+                self._audio_worker.stop()

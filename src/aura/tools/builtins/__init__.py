@@ -1,4 +1,4 @@
-"""Built-in system, desktop, filesystem, and browser tools for AURA."""
+"""Built-in system, desktop, filesystem, browser, screen, memory, and reminder tools for AURA."""
 
 from aura.tools.builtins.status import AuraStatusTool
 from aura.tools.builtins.calculate import CalculateTool
@@ -48,6 +48,25 @@ from aura.tools.builtins.browser import (
     BrowserPressEnterTool,
 )
 
+# Stage 7 Structured Memory tools
+from aura.tools.builtins.memory import (
+    RememberTool,
+    RecallMemoriesTool,
+    ListMemoriesTool,
+    ForgetMemoryTool,
+    UpdateMemoryTool,
+    ClearAllMemoriesTool,
+)
+
+# Stage 7 Reminder & Timer tools
+from aura.tools.builtins.reminders import (
+    CreateReminderTool,
+    CreateTimerTool,
+    CreateAlarmTool,
+    ListRemindersTool,
+    CancelReminderTool,
+)
+
 __all__ = [
     # Stage 5
     "AuraStatusTool",
@@ -82,4 +101,17 @@ __all__ = [
     "BrowserClickTool",
     "BrowserTypeTool",
     "BrowserPressEnterTool",
+    # Stage 7 Memory
+    "RememberTool",
+    "RecallMemoriesTool",
+    "ListMemoriesTool",
+    "ForgetMemoryTool",
+    "UpdateMemoryTool",
+    "ClearAllMemoriesTool",
+    # Stage 7 Reminders
+    "CreateReminderTool",
+    "CreateTimerTool",
+    "CreateAlarmTool",
+    "ListRemindersTool",
+    "CancelReminderTool",
 ]

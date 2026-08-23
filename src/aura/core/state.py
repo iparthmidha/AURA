@@ -19,7 +19,7 @@ class AuraState(str, Enum):
 # Allowed state transitions based on ARCHITECTURE.md Section 5
 VALID_TRANSITIONS: dict[AuraState, Set[AuraState]] = {
     AuraState.INACTIVE: {AuraState.LISTENING},
-    AuraState.LISTENING: {AuraState.PROCESSING, AuraState.INACTIVE, AuraState.ERROR},
+    AuraState.LISTENING: {AuraState.PROCESSING, AuraState.SPEAKING, AuraState.INACTIVE, AuraState.ERROR},
     AuraState.PROCESSING: {
         AuraState.EXECUTING,
         AuraState.SPEAKING,
@@ -110,6 +110,14 @@ class StateEngine:
     def deactivate(self, reason: str = "User deactivated") -> bool:
         """Deactivate AURA to INACTIVE and isolate microphone/automation."""
         return self.transition_to(AuraState.INACTIVE, reason=reason)
+
+    def emergency_inactive(self, reason: str = "Emergency stop") -> bool:
+        """Emergency override transitioning directly to INACTIVE from any state."""
+        return self.transition_to(AuraState.INACTIVE, reason=reason)
+
+    def emergency_stop(self, reason: str = "Emergency stop") -> bool:
+        """Alias for emergency_inactive."""
+        return self.emergency_inactive(reason=reason)
 
     def set_error(self, reason: str = "Internal error") -> bool:
         """Transition into ERROR state."""

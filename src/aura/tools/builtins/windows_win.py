@@ -93,10 +93,10 @@ class TypeTextTool(BaseTool):
             action_id=action_id,
             tool_name=self.name,
             success=success,
-            verified=success,
+            verified=payload.get("verified", False),
             user_message=msg,
             payload=payload,
-            error_code=None if success else "TYPE_TEXT_FAILED",
+            error_code=None if success else payload.get("error_code", "TYPE_TEXT_FAILED"),
             error_message=None if success else msg,
         )
 

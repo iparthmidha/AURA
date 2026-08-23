@@ -8,24 +8,32 @@ It is inspired by the interaction philosophy of assistants such as JARVIS, but i
 
 ## Project Status
 
-* **Current Phase:** Implementation — Stage 4 Complete (Gemini Live Real-Time Voice + Conversational Brain)
+* **Current Phase:** Implementation — Stage 7 Complete (Screen Understanding + Structured Local Memory + Reminders + Persistent Settings)
 * **Completed Infrastructure & Functional Stages:**
   * **Stage 1 (Bootstrap):** Python 3.12, `uv` environment, `pyproject.toml`, `uv.lock`, src-layout package (`src/aura/`), and unit testing framework (`pytest`).
   * **Stage 2 (App Shell & Voice Foundation):** Native PySide6 + Qt Quick / QML desktop window shell, 6-state authoritative state engine, non-blocking `sounddevice` WASAPI audio capture worker, WebRTC audio processing, and Silero VAD speech segmentation with verified $\ge 500$ ms pre-roll.
   * **Stage 3 (Primary Speech Transcription):** Primary Gemini cloud speech transcription (`gemini-3.7-flash`) via `google-genai` SDK, secure Windows Credential Manager storage via `keyring`, in-memory 16kHz PCM16 WAV encoding (zero disk persistence), and developer configuration/test CLI tools.
   * **Stage 4 (Gemini Live Voice + Conversational Brain):** Real-time persistent Gemini Live bidirectional voice session (`gemini-3.1-flash-live-preview`), streaming 16kHz PCM input, streaming 24kHz PCM output playback via `SpeakerPlayer`, input & output live transcription, masculine professional persona with strict computer-tool guards, WebRTC AEC far-end reference feeding, local & server barge-in / interruption handling, and developer smoke test CLI.
+  * **Stage 5 (Safe Structured Tool & Function-Calling Framework):** Typed tool base class with Pydantic validation, RiskPolicy evaluation, physical on-screen confirmation engine, post-execution verification, persistent action audit logging, and full Gemini Live bidirectional tool execution coordination.
+  * **Stage 6 (Windows + Files + Browser Execution):** Deterministic Windows computer control (`open_application`, `close_application`, `list_open_windows`, `get_active_window`, `type_text`, `press_key`, `get_system_volume`, `set_system_volume`, `mute_system_volume`, `find_files`, `get_file_info`, `create_folder`, `rename_file`, `move_file`, `open_browser_url`).
+  * **Stage 7 (Screen Understanding, Structured Memory, Reminders, Settings):**
+    * **Task-Scoped Screen Understanding:** `describe_screen`, `inspect_active_window` with in-memory JPEG bytes, sensitive window privacy blocking, and Gemini Vision analysis.
+    * **Structured Local Long-Term Memory:** SQLite + SQLAlchemy + Alembic backed semantic memory (`remember`, `recall_memories`, `list_memories`, `forget_memory`, `update_memory`, `clear_all_memories` with physical confirmation gate and secret rejection).
+    * **One-Time Local Reminders, Timers & Alarms:** Deterministic thread scheduler loop with timezone-aware datetime validation, fire-once guarantee, and startup overdue recovery (`create_reminder`, `create_timer`, `create_alarm`, `list_pending_reminders`, `cancel_reminder`).
+    * **Persistent Settings:** SQLite-backed user configuration service with master privacy toggles (`screen_understanding_enabled`, `memory_enabled`, `reminder_sound_enabled`, `notification_preview_enabled`).
+    * **Desktop UI Overlays:** Restrained QML overlays/drawers for Memory Management and Settings, active reminder banner toasts, and screen capture transparency indicators.
 * **Currently Implemented AURA Runtime Capabilities:**
-  * Native desktop window UI shell with reactive status and state transitions (`INACTIVE`, `LISTENING`, `PROCESSING`, `SPEAKING`, `ERROR`).
+  * Native desktop window UI shell with reactive status and state transitions (`INACTIVE`, `LISTENING`, `PROCESSING`, `EXECUTING`, `SPEAKING`, `ERROR`).
   * Real-time microphone capture with Silero VAD and WebRTC AEC3 preprocessing.
   * Bidirectional real-time voice streaming with Gemini Live (`gemini-3.1-flash-live-preview`).
   * Native speaker playback with instant barge-in flushing on interruption.
-  * Real-time user input transcription and model response text display.
-  * Secure credential management via Windows Credential Manager (`aura-configure-gemini`).
+  * Deterministic OS automation across applications, files, system volume, and browser.
+  * Ephemeral task-scoped screen understanding with sensitive screen protection.
+  * Structured semantic long-term memory with secret detection and deduplication.
+  * One-time timezone-aware reminders, alarms, and countdown timers.
+  * Persistent user settings and action audit sink.
 * **Upcoming Implementation Stages:**
-  * **Stage 5:** Safe Structured Tool & Function-Calling Framework.
-  * **Stage 6:** Windows + Files + Browser Control.
-  * **Stage 7:** Screen Understanding + Structured Memory + Settings.
-  * **Stage 8:** Integration + Polish + Packaging/Installer.
+  * **Stage 8:** Integration, Packaging & Release (MSIX/InnoSetup installer, system tray lifecycle, Windows startup registration, auto-updater).
 
 ---
 

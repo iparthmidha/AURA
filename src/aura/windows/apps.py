@@ -137,11 +137,53 @@ class ApplicationManager:
         return False, f"Failed to focus window for {app.name}.", {"application": app.name, "hwnd": hwnd}
 
     def focus_window(self, hwnd: int) -> bool:
-        """Helper to bring specific window handle to foreground."""
+        """Helper to bring specific window handle to foreground with thread input attachment."""
+        if not hwnd or not win32gui.IsWindow(hwnd):
+            return False
+
         try:
             if win32gui.IsIconic(hwnd):
                 win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
-            win32gui.SetForegroundWindow(hwnd)
+            else:
+                win32gui.ShowWindow(hwnd, win32con.SW_SHOW)
+
+            fore_hwnd = win32gui.GetForegroundWindow()
+            if fore_hwnd == hwnd:
+                return True
+
+            import ctypes
+            user32 = ctypes.windll.user32
+            cur_thread = win32api.GetCurrentThreadId()
+            fore_thread, _ = win32process.GetWindowThreadProcessId(fore_hwnd) if fore_hwnd else (0, 0)
+            target_thread, _ = win32process.GetWindowThreadProcessId(hwnd)
+
+            # Attach thread inputs
+            attached = False
+            if fore_thread and fore_thread != target_thread:
+                user32.AttachThreadInput(fore_thread, target_thread, True)
+                user32.AttachThreadInput(cur_thread, target_thread, True)
+                attached = True
+
+            # Unlock foreground lock
+            user32.keybd_event(win32con.VK_MENU, 0, 0, 0)
+            user32.keybd_event(win32con.VK_MENU, 0, win32con.KEYEVENTF_KEYUP, 0)
+
+            try:
+                user32.AllowSetForegroundWindow(-1)
+            except Exception:
+                pass
+
+            user32.SetForegroundWindow(hwnd)
+            win32gui.BringWindowToTop(hwnd)
+            user32.SetFocus(hwnd)
+            user32.SetActiveWindow(hwnd)
+            user32.SwitchToThisWindow(hwnd, True)
+
+            if attached:
+                user32.AttachThreadInput(fore_thread, target_thread, False)
+                user32.AttachThreadInput(cur_thread, target_thread, False)
+
+            time.sleep(0.05)
             return True
         except Exception:
             return False
