@@ -1,5 +1,7 @@
-"""Audio capture worker managing sounddevice stream, WebRTC, and Silero VAD."""
+"""Audio capture worker managing sounddevice stream, WebRTC, Silero VAD, and utterance buffers."""
 
+from collections import deque
+import math
 import threading
 from typing import Callable, Optional
 import numpy as np
@@ -13,17 +15,28 @@ class AudioWorker:
     """Manages background microphone stream and real-time audio pipeline."""
 
     SAMPLE_RATE: int = 16000
-    BLOCK_SIZE: int = 512  # 32ms at 16kHz
+    BLOCK_SIZE: int = 512  # 32ms at 16kHz for Silero VAD
+    PREROLL_DURATION_MS: int = 500
+    # Ceil-based calculation to guarantee pre-roll duration >= 500ms (16 chunks = 8192 samples = 512ms)
+    PREROLL_CHUNKS: int = math.ceil(PREROLL_DURATION_MS / (BLOCK_SIZE / SAMPLE_RATE * 1000))
 
     def __init__(
         self,
         on_speech_started: Optional[Callable[[], None]] = None,
         on_speech_ended: Optional[Callable[[float, int], None]] = None,
+        on_utterance_complete: Optional[Callable[[np.ndarray, float], None]] = None,
+        on_diagnostic_utterance_complete: Optional[Callable[[np.ndarray, np.ndarray, float], None]] = None,
+        on_audio_chunk: Optional[Callable[[bytes], None]] = None,
         on_error: Optional[Callable[[Exception], None]] = None,
+        stream_continuous: bool = False,
     ) -> None:
         self.on_speech_started = on_speech_started
         self.on_speech_ended = on_speech_ended
+        self.on_utterance_complete = on_utterance_complete
+        self.on_diagnostic_utterance_complete = on_diagnostic_utterance_complete
+        self.on_audio_chunk = on_audio_chunk
         self.on_error = on_error
+        self.stream_continuous = stream_continuous
 
         self._processor = WebRTCAudioProcessor()
         self._vad = SileroVAD(
@@ -33,13 +46,61 @@ class AudioWorker:
 
         self._stream: Optional[sd.InputStream] = None
         self._running: bool = False
+        self._paused: bool = False
         self._lock = threading.RLock()
+
+        # Buffers for clean (WebRTC processed) and raw (pre-WebRTC) audio
+        self._clean_preroll_buffer: deque[np.ndarray] = deque(maxlen=self.PREROLL_CHUNKS)
+        self._raw_preroll_buffer: deque[np.ndarray] = deque(maxlen=self.PREROLL_CHUNKS)
+
+        self._clean_speech_chunks: list[np.ndarray] = []
+        self._raw_speech_chunks: list[np.ndarray] = []
+        self._clean_sample_queue: np.ndarray = np.zeros(0, dtype=np.float32)
+        self._raw_sample_queue: np.ndarray = np.zeros(0, dtype=np.float32)
+        self._render_queue: deque[np.ndarray] = deque(maxlen=32)
+
+        self._is_capturing_speech: bool = False
+        self._preroll_samples_count: int = 0
 
     @property
     def is_running(self) -> bool:
         """Return True if microphone stream is actively running."""
         with self._lock:
             return self._running
+
+    @property
+    def is_paused(self) -> bool:
+        """Return True if audio capture is paused (e.g. during transcription)."""
+        with self._lock:
+            return self._paused
+
+    def pause(self) -> None:
+        """Pause speech capture buffer processing during downstream tasks."""
+        with self._lock:
+            self._paused = True
+            self._clean_preroll_buffer.clear()
+            self._raw_preroll_buffer.clear()
+            self._clean_speech_chunks.clear()
+            self._raw_speech_chunks.clear()
+            self._clean_sample_queue = np.zeros(0, dtype=np.float32)
+            self._raw_sample_queue = np.zeros(0, dtype=np.float32)
+            self._is_capturing_speech = False
+            self._preroll_samples_count = 0
+            self._vad.reset()
+
+    def resume(self) -> None:
+        """Resume speech capture buffer processing."""
+        with self._lock:
+            self._paused = False
+            self._clean_preroll_buffer.clear()
+            self._raw_preroll_buffer.clear()
+            self._clean_speech_chunks.clear()
+            self._raw_speech_chunks.clear()
+            self._clean_sample_queue = np.zeros(0, dtype=np.float32)
+            self._raw_sample_queue = np.zeros(0, dtype=np.float32)
+            self._is_capturing_speech = False
+            self._preroll_samples_count = 0
+            self._vad.reset()
 
     def start(self) -> None:
         """Start microphone audio stream and initialize real-time pipeline."""
@@ -50,6 +111,15 @@ class AudioWorker:
             try:
                 self._processor.reset()
                 self._vad.reset()
+                self._clean_preroll_buffer.clear()
+                self._raw_preroll_buffer.clear()
+                self._clean_speech_chunks.clear()
+                self._raw_speech_chunks.clear()
+                self._clean_sample_queue = np.zeros(0, dtype=np.float32)
+                self._raw_sample_queue = np.zeros(0, dtype=np.float32)
+                self._is_capturing_speech = False
+                self._preroll_samples_count = 0
+                self._paused = False
 
                 self._stream = sd.InputStream(
                     samplerate=self.SAMPLE_RATE,
@@ -81,6 +151,7 @@ class AudioWorker:
                 return
 
             self._running = False
+            self._paused = False
             if self._stream is not None:
                 try:
                     self._stream.stop()
@@ -92,13 +163,26 @@ class AudioWorker:
 
             self._processor.reset()
             self._vad.reset()
+            self._clean_preroll_buffer.clear()
+            self._raw_preroll_buffer.clear()
+            self._clean_speech_chunks.clear()
+            self._raw_speech_chunks.clear()
+            self._clean_sample_queue = np.zeros(0, dtype=np.float32)
+            self._raw_sample_queue = np.zeros(0, dtype=np.float32)
+            self._is_capturing_speech = False
+            self._preroll_samples_count = 0
             print("[AudioWorker] Microphone stream closed. Audio isolated.")
+
+    def feed_render_frame(self, render_frame: np.ndarray) -> None:
+        """Feed speaker render frame for WebRTC AEC far-end reference."""
+        with self._lock:
+            self._render_queue.append(render_frame)
 
     def _audio_callback(
         self, indata: np.ndarray, frames: int, time_info: dict, status: sd.CallbackFlags
     ) -> None:
         """sounddevice audio stream callback executed on dedicated audio thread."""
-        if not self._running:
+        if not self._running or self._paused:
             return
 
         if status:
@@ -108,12 +192,68 @@ class AudioWorker:
             # Flatten mono channel to 1D float32
             raw_audio = indata[:, 0].copy()
 
-            # 1. Preprocess through WebRTC (Echo Cancellation, Noise Suppression, AGC)
-            clean_audio = self._processor.process(raw_audio)
+            # Retrieve optional far-end render frame for AEC
+            far_frame = None
+            if self._render_queue:
+                try:
+                    far_frame = self._render_queue.popleft()
+                except IndexError:
+                    far_frame = None
 
-            # 2. Feed 512-sample chunk to Silero VAD
-            if len(clean_audio) == self.BLOCK_SIZE:
-                self._vad.process_chunk(clean_audio)
+            # 1. Process through WebRTC accumulator
+            processed_audio = self._processor.process(raw_audio, far_frame)
+
+            # 2. Append to sample queues
+            self._raw_sample_queue = np.concatenate([self._raw_sample_queue, raw_audio])
+            self._clean_sample_queue = np.concatenate([self._clean_sample_queue, processed_audio])
+
+            # 3. Process complete 512-sample blocks for Silero VAD & streaming
+            while len(self._clean_sample_queue) >= self.BLOCK_SIZE:
+                clean_chunk = self._clean_sample_queue[: self.BLOCK_SIZE]
+                self._clean_sample_queue = self._clean_sample_queue[self.BLOCK_SIZE :]
+
+                raw_chunk = self._raw_sample_queue[: self.BLOCK_SIZE]
+                self._raw_sample_queue = self._raw_sample_queue[self.BLOCK_SIZE :]
+
+                if self.stream_continuous and self.on_audio_chunk:
+                    pcm_bytes = (raw_chunk * 32767.0).astype(np.int16).tobytes()
+                    self.on_audio_chunk(pcm_bytes)
+
+                prob, is_speaking = self._vad.process_chunk(clean_chunk)
+
+                if is_speaking:
+                    if not self._is_capturing_speech:
+                        self._is_capturing_speech = True
+                        # Attach pre-roll buffer to preserve speech onset phonemes
+                        clean_preroll_frames = list(self._clean_preroll_buffer)
+                        raw_preroll_frames = list(self._raw_preroll_buffer)
+                        self._preroll_samples_count = sum(len(c) for c in clean_preroll_frames)
+
+                        self._clean_speech_chunks.extend(clean_preroll_frames)
+                        self._raw_speech_chunks.extend(raw_preroll_frames)
+
+                        self._clean_preroll_buffer.clear()
+                        self._raw_preroll_buffer.clear()
+                        print(
+                            f"[AudioWorker] Pre-roll attached: {self._preroll_samples_count} samples "
+                            f"({self._preroll_samples_count / self.SAMPLE_RATE:.2f}s)"
+                        )
+
+                        if not self.stream_continuous and self.on_audio_chunk:
+                            for pre_chunk in raw_preroll_frames:
+                                pre_pcm = (pre_chunk * 32767.0).astype(np.int16).tobytes()
+                                self.on_audio_chunk(pre_pcm)
+
+                    self._clean_speech_chunks.append(clean_chunk)
+                    self._raw_speech_chunks.append(raw_chunk)
+
+                    if not self.stream_continuous and self.on_audio_chunk:
+                        chunk_pcm = (raw_chunk * 32767.0).astype(np.int16).tobytes()
+                        self.on_audio_chunk(chunk_pcm)
+                else:
+                    self._clean_preroll_buffer.append(clean_chunk)
+                    self._raw_preroll_buffer.append(raw_chunk)
+
         except Exception as e:
             print(f"[AudioWorker] Error in audio callback pipeline: {e}")
 
@@ -126,5 +266,39 @@ class AudioWorker:
     def _handle_speech_ended(self, duration_s: float, total_samples: int) -> None:
         """Callback from VAD when speech ends."""
         print(f"[AURA] Speech ended: {duration_s:.2f}s ({total_samples} samples)")
+        self._is_capturing_speech = False
+
+        if self._clean_speech_chunks:
+            clean_utterance = np.concatenate(self._clean_speech_chunks)
+            raw_utterance = np.concatenate(self._raw_speech_chunks) if self._raw_speech_chunks else clean_utterance.copy()
+
+            total_samples = len(clean_utterance)
+            preroll_samples = self._preroll_samples_count
+            speech_samples = total_samples - preroll_samples
+            total_duration_s = total_samples / float(self.SAMPLE_RATE)
+
+            print(
+                f"[AudioWorker] Utterance captured: pre-roll={preroll_samples} samples ({preroll_samples / self.SAMPLE_RATE:.2f}s), "
+                f"speech-body={speech_samples} samples ({speech_samples / self.SAMPLE_RATE:.2f}s), "
+                f"total={total_samples} samples ({total_duration_s:.2f}s)"
+            )
+            self._clean_speech_chunks.clear()
+            self._raw_speech_chunks.clear()
+            self._clean_preroll_buffer.clear()
+            self._raw_preroll_buffer.clear()
+            self._clean_sample_queue = np.zeros(0, dtype=np.float32)
+            self._raw_sample_queue = np.zeros(0, dtype=np.float32)
+            self._preroll_samples_count = 0
+        else:
+            clean_utterance = np.zeros(0, dtype=np.float32)
+            raw_utterance = np.zeros(0, dtype=np.float32)
+            total_duration_s = 0.0
+
         if self.on_speech_ended:
             self.on_speech_ended(duration_s, total_samples)
+
+        if self.on_diagnostic_utterance_complete and len(clean_utterance) > 0:
+            self.on_diagnostic_utterance_complete(raw_utterance, clean_utterance, total_duration_s)
+
+        if self.on_utterance_complete and len(raw_utterance) > 0:
+            self.on_utterance_complete(raw_utterance, total_duration_s)

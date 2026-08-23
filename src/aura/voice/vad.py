@@ -17,7 +17,7 @@ class SileroVAD:
         model_path: Optional[Path] = None,
         speech_threshold: float = 0.5,
         silence_threshold: float = 0.35,
-        min_speech_duration_ms: int = 150,
+        min_speech_duration_ms: int = 96,
         silence_duration_ms: int = 500,
         on_speech_started: Optional[Callable[[], None]] = None,
         on_speech_ended: Optional[Callable[[float, int], None]] = None,

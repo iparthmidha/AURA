@@ -5,6 +5,8 @@ description = "Native Windows 11 voice-first AI assistant"
 readme = "README.md"
 requires-python = ">=3.12, <3.13"
 dependencies = [
+    "google-genai>=1.0.0",
+    "keyring>=24.0.0",
     "numpy>=1.26.0",
     "onnxruntime>=1.18.0",
     "pyside6>=6.7.0",
@@ -14,6 +16,11 @@ dependencies = [
 
 [project.scripts]
 aura = "aura.app.main:main"
+aura-live-test = "aura.ai.live.smoke_test:main"
+aura-stt-benchmark = "aura.stt.benchmark:main"
+aura-diagnose = "aura.stt.diagnose:main"
+aura-configure-gemini = "aura.stt.configure:main"
+aura-gemini-stt-test = "aura.stt.gemini_test:main"
 
 [dependency-groups]
 dev = [

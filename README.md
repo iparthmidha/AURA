@@ -8,22 +8,24 @@ It is inspired by the interaction philosophy of assistants such as JARVIS, but i
 
 ## Project Status
 
-* **Current Phase:** Implementation — Bootstrap Complete
-* **Completed Specification & Architecture:**
-  * Product requirements ([PRD.md](file:///c:/projects/AURA/PRD.md))
-  * Visual design-language specification ([DESIGN.md](file:///c:/projects/AURA/DESIGN.md))
-  * Approved V1 tech stack ([TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md))
-  * AI-agent engineering rules ([AGENTS.md](file:///c:/projects/AURA/AGENTS.md))
-  * Technical architecture specification ([ARCHITECTURE.md](file:///c:/projects/AURA/ARCHITECTURE.md))
-  * Human-facing project documentation ([README.md](file:///c:/projects/AURA/README.md))
-* **Completed Implementation Infrastructure:**
-  * Python 3.12 project bootstrap
-  * `uv`-managed virtual environment (`.venv/`)
-  * Package configuration ([pyproject.toml](file:///c:/projects/AURA/pyproject.toml)) and reproducible lockfile ([uv.lock](file:///c:/projects/AURA/uv.lock))
-  * `src`-layout package structure (`src/aura/`)
-  * Initial unit test verification infrastructure (`pytest`)
-* **Currently Implemented AURA Runtime / Product Functionality:**
-  * **None**. No UI, voice capture, STT, TTS, local/cloud LLM routing, memory, automation, or tools have been implemented yet.
+* **Current Phase:** Implementation — Stage 4 Complete (Gemini Live Real-Time Voice + Conversational Brain)
+* **Completed Infrastructure & Functional Stages:**
+  * **Stage 1 (Bootstrap):** Python 3.12, `uv` environment, `pyproject.toml`, `uv.lock`, src-layout package (`src/aura/`), and unit testing framework (`pytest`).
+  * **Stage 2 (App Shell & Voice Foundation):** Native PySide6 + Qt Quick / QML desktop window shell, 6-state authoritative state engine, non-blocking `sounddevice` WASAPI audio capture worker, WebRTC audio processing, and Silero VAD speech segmentation with verified $\ge 500$ ms pre-roll.
+  * **Stage 3 (Primary Speech Transcription):** Primary Gemini cloud speech transcription (`gemini-3.7-flash`) via `google-genai` SDK, secure Windows Credential Manager storage via `keyring`, in-memory 16kHz PCM16 WAV encoding (zero disk persistence), and developer configuration/test CLI tools.
+  * **Stage 4 (Gemini Live Voice + Conversational Brain):** Real-time persistent Gemini Live bidirectional voice session (`gemini-3.1-flash-live-preview`), streaming 16kHz PCM input, streaming 24kHz PCM output playback via `SpeakerPlayer`, input & output live transcription, masculine professional persona with strict computer-tool guards, WebRTC AEC far-end reference feeding, local & server barge-in / interruption handling, and developer smoke test CLI.
+* **Currently Implemented AURA Runtime Capabilities:**
+  * Native desktop window UI shell with reactive status and state transitions (`INACTIVE`, `LISTENING`, `PROCESSING`, `SPEAKING`, `ERROR`).
+  * Real-time microphone capture with Silero VAD and WebRTC AEC3 preprocessing.
+  * Bidirectional real-time voice streaming with Gemini Live (`gemini-3.1-flash-live-preview`).
+  * Native speaker playback with instant barge-in flushing on interruption.
+  * Real-time user input transcription and model response text display.
+  * Secure credential management via Windows Credential Manager (`aura-configure-gemini`).
+* **Upcoming Implementation Stages:**
+  * **Stage 5:** Safe Structured Tool & Function-Calling Framework.
+  * **Stage 6:** Windows + Files + Browser Control.
+  * **Stage 7:** Screen Understanding + Structured Memory + Settings.
+  * **Stage 8:** Integration + Polish + Packaging/Installer.
 
 ---
 
@@ -148,7 +150,7 @@ AI-assisted coding is permitted, provided all generated code is:
 
 * **Operating System:** Windows 11 (64-bit / x64)
 * **Environment:** Native Windows desktop application
-* **Approved Technology Baseline:** Defined in [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md) (Python 3.12, `uv`, PySide6/QML, `sounddevice`, `pywebrtc-audio`, Silero VAD, `faster-whisper`, `llama.cpp`, Qwen3-TTS, Pydantic v2, `pywinauto`, Playwright, SQLite).
+* **Approved Technology Baseline:** Defined in [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md) (Python 3.12, `uv`, PySide6 / QML, `sounddevice`, `pywebrtc-audio`, Silero VAD, Google GenAI SDK `google-genai` / `gemini-3.7-flash`, Pydantic v2, `pywinauto`, `pywin32`, Playwright, `mss`, SQLite / SQLAlchemy / Alembic, `keyring`). Optional offline fallback: `faster-whisper`, `llama.cpp`.
 
 ---
 
@@ -206,14 +208,34 @@ The following model checkpoints and hardware-tuning parameters remain intentiona
 
 ---
 
-## Development
+## Development & Testing
 
-Implementation has begun with project bootstrap. Runtime and product capabilities have not yet been implemented.
+### Running AURA
+* **Launch Native UI:**
+  ```powershell
+  & "C:\projects\AURA\.venv\Scripts\python.exe" -m aura.app.main
+  # or
+  & "C:\Users\LENOVO\.local\bin\uv.exe" run aura
+  ```
 
-### Current Development Environment
-* **Runtime:** Python 3.12.x managed via `uv`
-* **Sync Environment:** `uv sync`
-* **Run Tests:** `uv run pytest`
+* **Interactive Gemini Live Voice Test (CLI Smoke Test):**
+  ```powershell
+  & "C:\projects\AURA\.venv\Scripts\python.exe" -m aura.ai.live.smoke_test
+  # or
+  & "C:\Users\LENOVO\.local\bin\uv.exe" run aura-live-test
+  ```
+
+* **Configure Gemini API Key:**
+  ```powershell
+  & "C:\projects\AURA\.venv\Scripts\python.exe" -m aura.stt.configure
+  # or
+  & "C:\Users\LENOVO\.local\bin\uv.exe" run aura-configure-gemini
+  ```
+
+* **Execute Test Suite:**
+  ```powershell
+  & "C:\projects\AURA\.venv\Scripts\python.exe" -m pytest -v
+  ```
 
 ---
 

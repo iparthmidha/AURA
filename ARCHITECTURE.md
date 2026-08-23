@@ -39,7 +39,7 @@ Every subsystem in AURA is designed around the following strict priorities (orde
 * **Audio Input / Output:** `sounddevice` (WASAPI Exclusive/Shared backend)
 * **Audio Preprocessing:** `pywebrtc-audio` (AEC3, Noise Suppression, AGC)
 * **Voice Activity Detection:** Silero VAD (ONNX Runtime)
-* **Speech-to-Text (STT):** `faster-whisper` (CTranslate2 backend)
+* **Speech-to-Text (STT):** Primary: Google GenAI Cloud Audio Transcription (`gemini-3.7-flash`); Offline Fallback: `faster-whisper` (`large-v3-turbo` with CTranslate2)
 * **Local LLM Engine:** `llama.cpp` / `llama-server` (standalone loopback service)
 * **Text-to-Speech (TTS):** Qwen3-TTS (with Kokoro ONNX as lightweight fallback)
 * **Data Validation & Schemas:** Pydantic v2
@@ -52,62 +52,52 @@ Every subsystem in AURA is designed around the following strict priorities (orde
 
 ---
 
-## 3. High-Level Component Model
+## 3. High-Level 5-Layer Component Model
+
+AURA structures its architecture into five clean, decoupled layers designed for reliability, maintainability, and clear educational ownership:
 
 ```
  ┌────────────────────────────────────────────────────────────────────────────────────────┐
- │                                   AURA CORE PROCESS                                    │
- │                                                                                        │
- │  ┌───────────────┐     ┌────────────────────────────────────────────────────────────┐  │
- │  │    QML UI     │◄───►│                     AURA CORE                              │  │
- │  │ (PySide6 GUI) │     │  * Authoritative State Engine   * Task Manager             │  │
- │  └───────────────┘     │  * Event Orchestrator           * Emergency Stop Control   │  │
- │                        │  * Worker Supervisor            * Resource Coordinator     │  │
- │                        └──────────────────────┬─────────────────────────────────────┘  │
- │                                               │                                        │
- │     ┌───────────────────┬─────────────────────┼────────────────────┬────────────────┐  │
- │     ▼                   ▼                     ▼                    ▼                ▼  │
- │ ┌───────────────┐ ┌───────────────┐ ┌───────────────────┐ ┌────────────────┐ ┌──────┐ │
- │ │ Intelligence  │ │ Tool Registry │ │ Permission Engine │ │ Memory Manager │ │Audit │ │
- │ │    Router     │ │ (Pydantic v2) │ │   & Confirmer     │ │  (SQLite/RAM)  │ │Logger│ │
- │ └───────┬───────┘ └───────┬───────┘ └───────────────────┘ └────────────────┘ └──────┘ │
- └─────────┼─────────────────┼────────────────────────────────────────────────────────────┘
-           │                 │
-           ▼                 ▼
- ┌───────────────────┐ ┌──────────────────────────────────────────────────────────────────┐
- │ ISOLATED SERVICES │ │                     AUTOMATION SUBSYSTEMS                        │
- │  * Audio Pipeline │ │  * Windows Automation Layer (pywinauto / pywin32)                │
- │  * STT Worker     │ │  * Browser Automation Layer (Playwright async)                   │
- │  * TTS Worker     │ │  * Screen Access Manager (mss, on-demand)                        │
- │  * llama-server   │ └──────────────────────────────────────────────────────────────────┘
- └───────────────────┘
+ │ 1. INPUT LAYER                                                                         │
+ │    sounddevice (WASAPI 16kHz Mono) ──► Silero VAD / WebRTC                             │
+ │    ──► In-Memory PCM16 WAV ──► Gemini Cloud Speech Transcription (gemini-3.7-flash)    │
+ ├────────────────────────────────────────────────────────────────────────────────────────┤
+ │ 2. INTELLIGENCE LAYER                                                                  │
+ │    Gemini Cloud Brain (gemini-3.7-flash)                                               │
+ │    * Conversational Reasoning & Intent Parsing   * Search Grounding / Web Synthesis    │
+ │    * Clarifying Dialogue Formulation             * Structured Function / Tool Calling  │
+ ├────────────────────────────────────────────────────────────────────────────────────────┤
+ │ 3. TOOL & EXECUTION LAYER (Local)                                                      │
+ │    Pydantic v2 Tool Registry ──► Windows Automation (pywinauto / pywin32)              │
+ │    ──► Browser Control (Playwright async) ──► Filesystem & OS Operations               │
+ ├────────────────────────────────────────────────────────────────────────────────────────┤
+ │ 4. SAFETY & GOVERNANCE LAYER (Local)                                                   │
+ │    * Authoritative State Engine (ACTIVE / INACTIVE / LISTENING / PROCESSING / ERROR)   │
+ │    * Physical On-Screen Confirmation Modal Engine (Mandatory for Risky Actions)        │
+ │    * Post-Action System Verification             * Global Emergency Stop Controller    │
+ ├────────────────────────────────────────────────────────────────────────────────────────┤
+ │ 5. PERSISTENCE & SECRETS LAYER (Local)                                                 │
+ │    * Local Semantic Memory (SQLite + SQLAlchemy) * Windows Credential Manager (keyring)│
+ │    * Local Action Audit Logging (Rotating Files) * Ephemeral Transcript UI State       │
+ └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Component Responsibility Matrix
 
-| Component | Responsibility | Boundary & Constraints |
+| Layer / Component | Responsibility | Boundary & Constraints |
 | :--- | :--- | :--- |
-| **AURA Core** | Central application coordinator; manages state machine, worker lifecycles, and cross-subsystem orchestration. | Single source of truth. Does not perform heavy computation directly. |
-| **QML UI** | Native Windows 11 visual interface. Renders assistant state, waveform/glow, confirmation modals, settings, and memory editor. | Pure presentation layer. Never performs blocking I/O or direct DB/AI calls. |
-| **Voice Pipeline** | Audio capture, WebRTC AEC/NS/AGC preprocessing, and Silero VAD segmentation. | Isolated audio engine. Hardware mic strictly closed when `INACTIVE`. |
-| **STT Worker** | Transcribes audio chunks to text using `faster-whisper` / CTranslate2. | Separate process. Operates on volatile memory buffers; no audio saved to disk. |
-| **Intelligence Router** | Classifies user intent; routes requests to direct tools, local LLM, cloud AI, or clarification. | Decoupled routing logic. Evaluates deterministic tools before LLM calls. |
-| **Local LLM Provider** | Interfaces with local `llama-server` over loopback HTTP for private reasoning. | Connects strictly to `127.0.0.1`. Never accepts external connections. |
-| **Cloud AI Provider** | Adapts external cloud AI APIs (e.g., Gemini, OpenAI) for complex reasoning tasks. | Gated by user settings and explicit network transmission permissions. |
-| **TTS Worker** | Synthesizes text responses into streaming PCM audio via Qwen3-TTS / Kokoro. | Separate worker process. Supports real-time streaming chunks to audio output. |
+| **Input Layer (Voice & VAD)** | Audio capture via `sounddevice` (WASAPI), WebRTC AEC3/NS/AGC, and Silero VAD segmentation. | Hardware mic strictly closed when `INACTIVE`. Zero audio saved to disk. |
+| **Input Layer (Cloud STT)** | Converts volatile float32 audio to 16kHz mono PCM16 WAV in RAM and transcribes via Gemini (`gemini-3.7-flash`). | In-memory only over TLS. Offline fallback to local Whisper is available if configured. |
+| **Intelligence Layer (Gemini)** | Conversational reasoning, intent parsing, web search grounding, and structured function/tool selection. | Decoupled AI provider. Never executes arbitrary OS commands directly. |
+| **QML UI** | Native Windows 11 visual interface. Renders assistant state, glow, confirmation modals, and latest ephemeral transcript. | Pure presentation layer. Never performs blocking I/O or direct DB/AI calls. |
 | **Tool Registry** | Typed catalog of registered OS and system actions with Pydantic v2 validation schemas. | Strictly typed inputs/outputs, pre-execution gates, and post-action verifiers. |
-| **Permission Engine** | Enforces four-way data separation (Access, Process, Transmit, Act) across all actions. | Centralized security gateway. Must authorize before any tool runs. |
-| **Confirmation Engine** | Manages physical on-screen user confirmation dialogs for risky/destructive actions. | Blocks voice-only confirmation for dangerous operations. |
-| **Task Manager** | Oversees execution of multi-step workflows, background tasks, and one-shot reminders. | Coordinates cooperative task cancellation. V1 excludes recurring cron. |
-| **Emergency Stop Controller** | Global kill-switch orchestrator. Immediately halts automation, drops hooks, and cancels tasks. | Highest-priority interrupt across all worker queues and automation loops. |
-| **Windows Automation** | Interacts with native Windows desktop UI elements using `pywinauto` (UIA) and `pywin32`. | Operates in background threads/workers with cancellation checkpoints. |
+| **Permission & Confirmer** | Enforces data separation and presents physical on-screen dialogs for sensitive/risky actions. | Blocks voice-only confirmation for dangerous operations. |
+| **Windows Automation** | Interacts with native Windows desktop UI elements using `pywinauto` (UIA) and `pywin32`. | Operates in background threads with cancellation checkpoints. |
 | **Browser Automation** | Drives headless/headed Chromium sessions using Playwright async API. | Task-scoped browser lifecycles; strict confirmation on commitment actions. |
 | **Screen Access Manager** | Captures on-demand, task-scoped display frames using `mss`. | Frame buffers discarded immediately after inference; zero continuous recording. |
-| **Memory Manager** | Manages session context (RAM) and structured long-term semantic facts (SQLite). | Validates and redacts data prior to storage. Excludes transcripts/raw audio. |
-| **Persistence Layer** | Encapsulates SQLite database operations via SQLAlchemy 2.x and Alembic migrations. | Single database gateway. Executes database operations off the GUI thread. |
-| **Audit Logger** | Records security-relevant events, tool execution records, and confirmation logs. | Structured append-only audit trail. Zero logging of secrets or conversations. |
-| **Worker Supervisor** | Spawns, health-checks, restarts, and gracefully terminates child processes and services. | Prevents orphaned processes during crash, sleep, or shutdown events. |
-| **Resource Coordinator** | Manages GPU VRAM and system RAM allocation between STT, LLM, and TTS runtimes. | Prevents Out-Of-Memory (OOM) faults on 6 GB VRAM GPUs. |
+| **Memory & Persistence** | Manages session context (RAM) and structured long-term semantic facts (SQLite). | Validates and redacts data prior to storage. Excludes transcripts/raw audio. |
+| **Secrets Manager** | Integrates with Windows Credential Manager via `keyring`. | Secure credential storage; zero plaintext secrets in files or logs. |
+| **Emergency Stop Controller** | Global kill-switch orchestrator. Immediately halts automation, drops hooks, and cancels tasks. | Highest-priority interrupt across all worker queues and automation loops. |
 
 ---
 
@@ -226,12 +216,23 @@ The audio capture pipeline is designed for minimal latency, acoustic noise suppr
  ┌─────────────────────────────────────────────────────────────┐
  │                Silero VAD (ONNX Runtime)                    │
  │  * Frame-by-frame speech probability calculation            │
- │  * Start-of-Speech trigger (transitions to capture buffer)  │
+ │  * Start-of-Speech trigger (pre-roll buffer attachment)     │
  │  * End-of-Speech silence window detection (~400-600ms)      │
  └──────────────────────────────┬──────────────────────────────┘
-                                │ Finalized Utterance Audio Buffer
+                                │ Synchronized Utterance Audio Buffer (RAM)
                                 ▼
-                     [STT Worker Process]
+ ┌─────────────────────────────────────────────────────────────┐
+ │         Primary Cloud STT (Gemini gemini-3.7-flash)         │
+ │  * In-memory 16kHz Mono 16-bit PCM WAV encoding             │
+ │  * Inline Google GenAI SDK transmission over TLS            │
+ │  * Ephemeral transcript generation                          │
+ └─────────────────────────────────────────────────────────────┘
+                                │ (Offline Fallback Option)
+                                ▼
+ ┌─────────────────────────────────────────────────────────────┐
+ │         Local STT Worker (faster-whisper large-v3)          │
+ │  * Optional offline fallback; not loaded in normal startup  │
+ └─────────────────────────────────────────────────────────────┘
 ```
 
 ### 6.2 Acoustic Echo Cancellation & Barge-in Support
@@ -369,31 +370,35 @@ The `ResourceCoordinator` coordinates model residency and inference sequencing b
 
 ---
 
-## 12. Intelligence Router & Decision Pipeline
+## 12. Intelligence & Decision Pipeline
 
-The `IntelligenceRouter` inspects user utterances and selects the most efficient, privacy-preserving execution path:
+The `IntelligenceRouter` inspects user utterances and selects the most efficient, safe execution path:
 
 ```mermaid
 flowchart TD
-    A[Finalized Spoken Utterance] --> B{Deterministic Tool Match?}
-    B -- Direct Pattern / Exact Tool --> C[Execute Registered Tool Directly]
-    B -- Ambiguous or Complex --> D{Requires Reasoning?}
+    A[Finalized Spoken Utterance] --> B{Deterministic Fast-Path?}
+    B -- Unambiguous Command (e.g. Mute, Open App) --> C[Execute Local Tool Directly]
+    B -- Conversational / Complex / Needs Reasoning --> D[Gemini Cloud Brain gemini-3.7-flash]
     
-    D -- Routine Local Task --> E[Route to Local LLM llama-server]
-    D -- Complex / Cloud Permitted --> F{Cloud Permitted by Policy?}
+    D -- Direct Answer / Explanation --> E[Synthesize Response & Speak]
+    D -- Web Information Needed --> F[Gemini Search Grounding ──► Answer]
+    D -- System / Browser / OS Action Needed --> G[Generate Structured Function Call]
     
-    F -- Yes (Explicit Consent) --> G[Route to Cloud AI Provider]
-    F -- No / Offline --> E
-    
-    D -- Missing Information --> H[Ask Clarification Question]
-    D -- Prohibited by Safety --> I[Refuse & Report Constraint]
+    G --> H[Pydantic Tool Validation]
+    H --> I{Requires Confirmation?}
+    I -- Risky Action --> J[Show On-Screen Confirmation Modal]
+    J -- Approved --> K[Execute Local Tool & Verify]
+    J -- Denied / Cancelled --> L[Abort Action & Report]
+    I -- Safe Action --> K
+    K --> M[Report Outcome & Synthesize Audio]
 ```
 
-### Routing Principles
-1. **Tool-First:** Deterministic system commands (volume, brightness, application launching, window snapping) bypass LLM generation entirely and execute registered tools directly.
-2. **Local-First:** Conversational queries, summarization, and local system tasks route to `llama-server`.
-3. **Cloud Escalation Boundary:** Complex multi-step reasoning or queries requiring broad external knowledge escalate to cloud AI endpoints **only if permitted by user configuration and policy**.
-4. **Offline Resilience:** If network connectivity is lost, the router seamlessly confines operations to local tools and the local LLM without throwing unexpected connection errors.
+### Intelligence Principles
+1. **Pragmatic Technology Selection:** Use the best, simplest, most reliable technology for each job. Gemini cloud models serve as the primary conversational and reasoning intelligence.
+2. **Tool-First Security:** The cloud AI model never executes OS commands directly; all actions are mediated through typed local Pydantic tools.
+3. **Deterministic Fast-Path:** Simple, unambiguous system operations bypass model generation entirely for instant execution.
+4. **Search Grounding:** Web-search queries leverage Gemini's native search grounding rather than complex, brittle custom search scrapers.
+5. **Offline Fallback:** Local tool execution remains operational offline; optional local models can be engaged if configured.
 
 ---
 
@@ -957,13 +962,18 @@ To maintain strict modularity and avoid circular coupling, architectural depende
 
 ---
 
-## 35. Model Benchmark & Evaluation Scope
+## 35. Implementation Stages & Roadmap
 
-Specific model checkpoints and hardware-tuning configurations remain open decisions to be benchmarked empirically in subsequent phases:
+The V1 implementation roadmap is structured as:
 
-1. **STT Benchmarks:** Evaluate multilingual `faster-whisper` / CTranslate2 model checkpoints during a dedicated benchmark milestone. Benchmark candidate models must support AURA's English and Hinglish speech recognition requirements. Exact checkpoint selection, compute type (e.g., float16, int8), beam size, decoding parameters, and streaming chunk settings remain benchmark-dependent and will be determined empirically on target hardware.
-2. **Local LLM Benchmarks:** Evaluate GGUF quantizations (Q4_K_M, Q5_K_M) across approved open-weights architectures (3B to 8B parameters) for token generation latency, tool-calling schema adherence, and memory usage under `llama-server`.
-3. **TTS Benchmarks:** Evaluate Qwen3-TTS and Kokoro ONNX voice models for synthesis latency, naturalness, and audio artifact suppression.
+* **Stage 1:** Project bootstrap, virtual environment, and pytest infrastructure. *(Complete)*
+* **Stage 2:** Native PySide6 / QML window shell, authoritative state engine, and WASAPI audio capture with Silero VAD. *(Complete)*
+* **Stage 3:** Primary Gemini cloud speech transcription (`gemini-3.7-flash`), Windows Credential Manager integration, and developer test CLIs. *(Complete)*
+* **Stage 4:** Gemini conversational brain (`gemini-3.7-flash`) + speech output synthesis. *(Upcoming)*
+* **Stage 5:** Safe structured tool & function-calling framework (Pydantic v2 schemas, permission gates, visible confirmation modals).
+* **Stage 6:** Local execution tools (Windows automation via `pywinauto`/`pywin32`, filesystem operations, browser control via Playwright).
+* **Stage 7:** Screen understanding (task-scoped `mss` vision), structured semantic fact memory (SQLite/SQLAlchemy), and system settings.
+* **Stage 8:** End-to-end integration, performance polish, and Windows packaging/installer.
 
 ---
 
@@ -971,11 +981,14 @@ Specific model checkpoints and hardware-tuning configurations remain open decisi
 
 | Decision | Selected Strategy | Rationale & Trade-offs | Status |
 | :--- | :--- | :--- | :--- |
+| **Pragmatic Technology Selection** | Use best, simplest, most reliable technology for each layer | Cloud STT/LLM simplifies architecture and increases reliability; local execution guarantees OS safety and control. | **Approved** |
+| **Primary Speech Recognition** | Gemini Cloud Audio Transcription (`gemini-3.7-flash`) | Ultra-low latency, robust English/Hinglish multilingual recognition; zero local VRAM footprint during normal runtime. | **Approved** |
+| **Primary Conversational AI** | Gemini Cloud Models with Function Calling & Grounding | High reasoning capability, native tool selection, built-in search grounding; eliminates local LLM server management in V1. | **Approved** |
+| **Offline Fallback Architecture** | `faster-whisper` and `llama.cpp` as optional fallback candidates | Preserves future offline capabilities without forcing complex multi-model local GPU orchestration on primary V1 runtime. | **Approved** |
 | **State Authority** | Single centralized State Engine in AURA Core | Prevents UI state drift; ensures deterministic, testable transitions. | **Approved** |
-| **Worker Topology** | Isolated child processes for STT, TTS, and `llama-server` | Protects GUI responsiveness; isolates native ML library crashes. | **Approved** |
 | **Tool Execution** | Strictly typed Pydantic v2 Tool Registry | Prevents direct unvalidated LLM code execution on the OS. | **Approved** |
 | **Permission Model** | Centralized 4-tier Permission Engine | Guarantees absolute separation between access, reasoning, transmission, and action. | **Approved** |
-| **Safety Confirmation** | Mandatory physical on-screen click for risky actions | Prevents voice-only authorization of protected actions, mitigates accidental or ambient spoken approval, and provides an independent physical authorization channel. | **Approved** |
+| **Safety Confirmation** | Mandatory physical on-screen click for risky actions | Prevents voice-only authorization of protected actions and ambient spoofing. | **Approved** |
 | **Barge-in Support** | WebRTC AEC3 reference feed + Silero VAD interrupt | Enables natural conversational interruptions during speech output. | **Approved** |
 | **Memory Separation** | RAM-only Session Context + SQLite Structured Facts | Protects privacy; prohibits storing raw transcripts or voice audio. | **Approved** |
 | **Secrets Store** | Windows Credential Manager via `keyring` | Native, secure Windows credential storage; no keys in plain files. | **Approved** |
@@ -985,12 +998,10 @@ Specific model checkpoints and hardware-tuning configurations remain open decisi
 ## 37. Non-Goals of this Architecture
 
 This architectural specification explicitly does **NOT**:
-1. Implement runtime code, classes, or application scripts.
-2. Create directories, virtual environments, or `pyproject.toml` files.
-3. Download or commit model weights or binary blobs.
-4. Select final model checkpoints or hardcode quantization parameters.
-5. Define exhaustive final database columns or future third-party tools.
-6. Support multi-user accounts, mobile companion apps, or IoT ecosystems.
+1. Support multi-user accounts, mobile companion apps, or IoT ecosystems.
+2. Store raw audio recordings or verbatim conversation histories.
+3. Permit silent routing or unconfirmed execution of destructive commands.
+4. Require mandatory local GPU model loading for primary V1 runtime.
 
 ---
 
@@ -1002,6 +1013,5 @@ This architectural specification explicitly does **NOT**:
 | **No transcript / audio persistence** | PRD.md / AGENTS.md | **Enforced:** Raw audio and transcripts remain in volatile RAM only; never written to disk. |
 | **Mandatory on-screen confirmation** | PRD.md / AGENTS.md | **Enforced:** Spoken "yes" rejected for risky actions; physical mouse click required. |
 | **Emergency Stop reach** | PRD.md / AGENTS.md | **Enforced:** Broadcasts interrupt to all automation loops, workers, and audio queues. |
-| **Locked stack compliance** | TECH_STACK.md | **Enforced:** Python 3.12, PySide6/QML, `sounddevice`, `faster-whisper`, `llama.cpp`, SQLite. |
-| **6 GB Laptop VRAM constraint** | TECH_STACK.md | **Enforced:** Resource Coordinator dynamically monitors memory and coordinates model residency to prevent GPU OOM. |
-| **UI thread non-blocking guarantee** | AGENTS.md | **Enforced:** All ML, I/O, DB, and automation tasks offloaded to worker threads/processes. |
+| **Locked stack compliance** | TECH_STACK.md | **Enforced:** Python 3.12, PySide6/QML, `sounddevice`, `google-genai`, Pydantic v2, `pywinauto`, SQLite. |
+| **UI thread non-blocking guarantee** | AGENTS.md | **Enforced:** All cloud requests, I/O, DB, and automation tasks offloaded to worker threads. |

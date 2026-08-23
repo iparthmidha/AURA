@@ -31,6 +31,8 @@ ApplicationWindow {
     readonly property bool isSpeechDetected: typeof controller !== "undefined" ? controller.speechDetected : false
     readonly property string auraState: typeof controller !== "undefined" ? controller.currentState : "INACTIVE"
     readonly property string auraMessage: typeof controller !== "undefined" ? controller.statusMessage : "Microphone and system actions isolated"
+    readonly property string latestTranscript: typeof controller !== "undefined" ? controller.latestTranscript : ""
+    readonly property string latestResponse: typeof controller !== "undefined" ? controller.latestResponse : ""
 
     ColumnLayout {
         anchors.fill: parent
@@ -60,7 +62,7 @@ ApplicationWindow {
 
             ColumnLayout {
                 anchors.centerIn: parent
-                spacing: 24
+                spacing: 20
 
                 // Interactive Presence Mark / Toggle Control
                 Rectangle {
@@ -72,6 +74,7 @@ ApplicationWindow {
                     color: root.colorSurface
                     border.color: {
                         if (root.auraState === "ERROR") return root.colorError;
+                        if (root.auraState === "PROCESSING" || root.auraState === "SPEAKING") return root.colorAccentActive;
                         if (root.isSpeechDetected) return root.colorAccentActive;
                         if (root.isAuraActive) return root.colorAccent;
                         return presenceMouseArea.containsMouse ? root.colorBorderSubtle : root.colorBorder;
@@ -98,11 +101,12 @@ ApplicationWindow {
                         Rectangle {
                             id: centralPip
                             anchors.centerIn: parent
-                            width: root.isSpeechDetected ? 18 : 12
-                            height: root.isSpeechDetected ? 18 : 12
+                            width: (root.isSpeechDetected || root.auraState === "PROCESSING" || root.auraState === "SPEAKING") ? 18 : 12
+                            height: (root.isSpeechDetected || root.auraState === "PROCESSING" || root.auraState === "SPEAKING") ? 18 : 12
                             radius: width / 2
                             color: {
                                 if (root.auraState === "ERROR") return root.colorError;
+                                if (root.auraState === "PROCESSING" || root.auraState === "SPEAKING") return root.colorAccentActive;
                                 if (root.isSpeechDetected) return root.colorAccentActive;
                                 if (root.isAuraActive) return root.colorAccent;
                                 return root.colorInkDim;
@@ -136,7 +140,7 @@ ApplicationWindow {
                 // State Typography
                 ColumnLayout {
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: 8
+                    spacing: 6
 
                     Text {
                         Layout.alignment: Qt.AlignHCenter
@@ -147,6 +151,7 @@ ApplicationWindow {
                         font.letterSpacing: 1.5
                         color: {
                             if (root.auraState === "ERROR") return root.colorError;
+                            if (root.auraState === "PROCESSING" || root.auraState === "SPEAKING") return root.colorAccentActive;
                             if (root.isSpeechDetected) return root.colorAccentActive;
                             if (root.isAuraActive) return root.colorInk;
                             return root.colorInkMuted;
@@ -167,6 +172,32 @@ ApplicationWindow {
                         font.pixelSize: 13
                         font.weight: Font.Normal
                         color: root.colorInkMuted
+                    }
+                }
+
+                // Ephemeral Transcript Display
+                Rectangle {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: 320
+                    implicitHeight: transcriptText.implicitHeight + 20
+                    visible: root.latestTranscript.length > 0 && root.isAuraActive
+                    radius: 10
+                    color: root.colorSurface
+                    border.color: root.colorBorder
+                    border.width: 1
+
+                    Text {
+                        id: transcriptText
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        text: root.latestTranscript
+                        font.family: root.defaultFontFamily
+                        font.pixelSize: 13
+                        font.weight: Font.Normal
+                        color: root.colorInk
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
                     }
                 }
             }

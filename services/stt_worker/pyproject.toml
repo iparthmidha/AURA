@@ -1,0 +1,17 @@
+[project]
+name = "aura-stt-worker"
+version = "0.1.0"
+description = "Isolated faster-whisper STT worker service for AURA"
+requires-python = ">=3.12, <3.13"
+dependencies = [
+    "ctranslate2>=4.8.0",
+    "faster-whisper>=1.2.0",
+    "numpy>=1.26.0",
+    "nvidia-cublas-cu12>=12.0.0",
+    "nvidia-cudnn-cu12>=9.0.0",
+    "nvidia-cuda-nvrtc-cu12>=12.0.0",
+]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"

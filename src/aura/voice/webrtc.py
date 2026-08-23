@@ -6,14 +6,18 @@ import pywebrtc_audio
 
 
 class WebRTCAudioProcessor:
-    """Wrapper around pywebrtc_audio for 16kHz mono audio preprocessing."""
+    """Wrapper around pywebrtc_audio for 16kHz mono audio preprocessing.
+
+    Processes audio strictly in exact 160-sample (10ms at 16kHz) frames using
+    an internal streaming accumulator to preserve phase and time-domain continuity.
+    """
 
     FRAME_SIZE: int = 160  # 10ms at 16kHz
     SAMPLE_RATE: int = 16000
 
     def __init__(
         self,
-        echo_cancellation: bool = True,
+        echo_cancellation: bool = False,
         noise_suppression: bool = True,
         auto_gain_control: bool = True,
         high_pass_filter: bool = True,
@@ -29,66 +33,77 @@ class WebRTCAudioProcessor:
             high_pass_filter=high_pass_filter,
             ns_level=ns_level,
         )
+        self._near_accumulator = np.zeros(0, dtype=np.int16)
+        self._far_accumulator = np.zeros(0, dtype=np.int16)
 
     def process(
         self, near: np.ndarray, far: Optional[np.ndarray] = None
     ) -> np.ndarray:
-        """Process a near-end audio buffer (and optional far-end render reference).
+        """Process near-end audio buffer (and optional far-end render reference).
 
-        Expects 1D numpy array. Returns preprocessed float32 numpy array with matching shape.
+        Expects 1D float32 [-1.0, 1.0] numpy array.
+        Returns preprocessed float32 numpy array for all complete 160-sample frames.
         """
         if near.size == 0:
-            return near.astype(np.float32)
+            return np.zeros(0, dtype=np.float32)
 
-        # Convert near float32 [-1.0, 1.0] to int16 [-32768, 32767]
+        # 1. Convert near float32 [-1.0, 1.0] to int16 [-32768, 32767]
         if near.dtype == np.float32:
             near_int16 = np.clip(near * 32767.0, -32768, 32767).astype(np.int16)
         else:
             near_int16 = near.astype(np.int16)
 
-        far_int16 = None
+        self._near_accumulator = np.concatenate([self._near_accumulator, near_int16])
+
         if far is not None and far.size > 0:
             if far.dtype == np.float32:
                 far_int16 = np.clip(far * 32767.0, -32768, 32767).astype(np.int16)
             else:
                 far_int16 = far.astype(np.int16)
+            self._far_accumulator = np.concatenate([self._far_accumulator, far_int16])
 
-        # Process in 160-sample (10ms) chunks
-        processed_chunks = []
-        total_samples = len(near_int16)
+        # 2. Process all complete 160-sample (10ms) frames
+        out_chunks = []
+        while len(self._near_accumulator) >= self.FRAME_SIZE:
+            near_frame = self._near_accumulator[: self.FRAME_SIZE]
+            self._near_accumulator = self._near_accumulator[self.FRAME_SIZE :]
 
-        for i in range(0, total_samples, self.FRAME_SIZE):
-            chunk = near_int16[i : i + self.FRAME_SIZE]
-            if len(chunk) < self.FRAME_SIZE:
-                # Pad last chunk if needed
-                padded = np.pad(chunk, (0, self.FRAME_SIZE - len(chunk)))
-                if far_int16 is not None and len(far_int16) >= i + self.FRAME_SIZE:
-                    far_chunk = far_int16[i : i + self.FRAME_SIZE]
-                elif self._echo_cancellation:
-                    far_chunk = np.zeros(self.FRAME_SIZE, dtype=np.int16)
-                else:
-                    far_chunk = None
+            far_frame = None
+            if len(self._far_accumulator) >= self.FRAME_SIZE:
+                far_frame = self._far_accumulator[: self.FRAME_SIZE]
+                self._far_accumulator = self._far_accumulator[self.FRAME_SIZE :]
 
-                out_chunk = self._processor.process(padded, far_chunk)
-                processed_chunks.append(out_chunk[: len(chunk)])
-            else:
-                if far_int16 is not None and len(far_int16) >= i + self.FRAME_SIZE:
-                    far_chunk = far_int16[i : i + self.FRAME_SIZE]
-                elif self._echo_cancellation:
-                    far_chunk = np.zeros(self.FRAME_SIZE, dtype=np.int16)
-                else:
-                    far_chunk = None
+            out_chunk = self._processor.process(near_frame, far_frame)
+            out_chunks.append(out_chunk)
 
-                out_chunk = self._processor.process(chunk, far_chunk)
-                processed_chunks.append(out_chunk)
+        if not out_chunks:
+            return np.zeros(0, dtype=np.float32)
 
-        if not processed_chunks:
-            return np.array([], dtype=np.float32)
-
-        combined_int16 = np.concatenate(processed_chunks)
-        # Convert back to normalized float32
+        combined_int16 = np.concatenate(out_chunks)
+        # Convert back to normalized float32 [-1.0, 1.0]
         return (combined_int16 / 32768.0).astype(np.float32)
 
+    def flush(self) -> np.ndarray:
+        """Process any remaining buffered sub-frame samples at the end of a stream."""
+        if len(self._near_accumulator) == 0:
+            return np.zeros(0, dtype=np.float32)
+
+        rem_len = len(self._near_accumulator)
+        padded_near = np.pad(self._near_accumulator, (0, self.FRAME_SIZE - rem_len))
+        self._near_accumulator = np.zeros(0, dtype=np.int16)
+
+        far_frame = None
+        if len(self._far_accumulator) > 0:
+            padded_far = np.pad(self._far_accumulator, (0, self.FRAME_SIZE - len(self._far_accumulator)))
+            self._far_accumulator = np.zeros(0, dtype=np.int16)
+            far_frame = padded_far
+
+        out_chunk = self._processor.process(padded_near, far_frame)
+        trimmed = out_chunk[:rem_len]
+        return (trimmed / 32768.0).astype(np.float32)
+
     def reset(self) -> None:
-        """Reset internal WebRTC filter states."""
+        """Reset internal WebRTC filter states and accumulators."""
         self._processor.reset()
+        self._near_accumulator = np.zeros(0, dtype=np.int16)
+        self._far_accumulator = np.zeros(0, dtype=np.int16)

@@ -100,6 +100,11 @@ AURA's core user experience is governed by an explicit **ACTIVE / INACTIVE** mas
   2. TTS generation pipeline must cancel immediately.
   3. AURA transitions instantly to the `LISTENING` state to parse the user's new utterance.
 
+### Speech-to-Text Architecture
+* **Primary Speech-to-Text:** Google GenAI Cloud Audio Transcription (`gemini-3.7-flash`), transmitting completed volatile speech utterances over TLS for transcription.
+* **Offline Fallback Candidate:** Local `faster-whisper` (`large-v3-turbo`) inference.
+* **Privacy & Transient Processing:** Spoken audio is converted to in-memory WAV bytes strictly upon utterance completion, processed ephemerally, and discarded immediately after transcription without local disk persistence.
+
 ---
 
 ## 8. Assistant State Model
@@ -144,38 +149,37 @@ AURA exposes a deterministic finite-state machine (FSM) visible through its prim
 ---
 
 ## 9. Intelligence Strategy
-AURA employs a **hybrid, local-first intelligence architecture** designed for sub-second latency, zero single-provider lock-in, and offline independence.
+AURA follows a pragmatic, high-reliability engineering principle: **use the best, simplest, most reliable technology for each job**.
 
 ```
-                    ┌─────────────────────────┐
-                    │   User Voice Request    │
-                    └────────────┬────────────┘
-                                 │
-                                 ▼
-                    ┌─────────────────────────┐
-                    │ Deterministic Command?  │
-                    └────┬───────────────┬────┘
-                    YES  │               │ NO
-                         ▼               ▼
-          ┌─────────────────────┐  ┌─────────────────────────┐
-          │ Direct Tool Route   │  │   Local AI Classifier   │
-          │ (Zero Model Latency)│  └────┬───────────────┬─────┘
-          └─────────────────────┘  Local│               │ Complex /
-                                        ▼               │ Cloud Need
-                               ┌─────────────────┐      ▼
-                               │   Local LLM     │  ┌────────────────┐
-                               │  (Routine NLU,  │  │   Cloud LLM    │
-                               │   Offline Task) │  │ (Heavy Logic,  │
-                               └─────────────────┘  │  Deep Search)  │
-                                                    └────────────────┘
+                   ┌─────────────────────────┐
+                   │   User Voice Request    │
+                   └────────────┬────────────┘
+                                │
+                                ▼
+                   ┌─────────────────────────┐
+                   │ Deterministic Command?  │
+                   └────┬───────────────┬────┘
+                   YES  │               │ NO
+                        ▼               ▼
+         ┌─────────────────────┐  ┌─────────────────────────┐
+         │ Direct Tool Route   │  │   Gemini Cloud Brain    │
+         │ (Zero Model Latency)│  │ (Reasoning, Function    │
+         └─────────────────────┘  │  Calling, Web Grounding)│
+                                  └────────────┬────────────┘
+                                               │
+                                               ▼
+                                  ┌─────────────────────────┐
+                                  │   Local Tool Registry   │
+                                  │ (Validated System Tools)│
+                                  └─────────────────────────┘
 ```
 
-### Routing Principles:
-1. **Deterministic Fast-Path:** Simple commands with unambiguous mappings (e.g., *"Mute system"*, *"Open Notepad"*, *"Take screenshot"*) bypass LLMs entirely and trigger registered tools directly.
-2. **Local AI Engine:** Handles natural language classification, routine entity extraction, basic conversational queries, and tool calling locally on device.
-3. **Cloud AI Augmentation:** Activated dynamically only for complex multi-faceted reasoning, deep code analysis, intensive web synthesis, or advanced research where cloud capabilities provide clear superiority.
-4. **Provider-Agnostic Abstraction:** The cloud intelligence layer must be fully abstracted to allow seamless switching between upstream providers (e.g., Gemini, OpenAI, Anthropic, or future custom endpoints) without modifying core application logic.
-5. **No Hardcoded Local Models:** Local LLM architectures are not fixed in the PRD; models will be selected during technical benchmarking against target hardware performance constraints.
+### Routing & Intelligence Principles:
+1. **Deterministic Fast-Path:** Simple commands with unambiguous mappings (e.g., *"Mute system"*, *"Open Notepad"*, *"Take screenshot"*) bypass AI models and trigger registered local tools directly.
+2. **Cloud AI Primary Intelligence:** Complex conversational reasoning, intent classification, clarifying dialogue, web grounding, and structured function calling are handled via Gemini Cloud models.
+3. **Local Tool Execution Boundary:** Cloud AI models never execute arbitrary code or operating system actions directly; all actions are mediated through AURA's local typed Pydantic tool layer with mandatory safety/confirmation gates.
+4. **Offline Resilience:** Local operating system controls, file access, and memory inspection remain available offline. Optional local LLM and local STT capabilities are preserved as fallback capabilities rather than mandatory core V1 dependencies.
 
 ---
 
@@ -183,13 +187,13 @@ AURA employs a **hybrid, local-first intelligence architecture** designed for su
 
 | Capability | Offline (No Internet) | Online (Internet Connected) |
 | :--- | :--- | :--- |
-| **System & App Control** | Full functionality | Full functionality |
+| **System & App Control** | Full functionality (Deterministic tools / Local fallback) | Full functionality |
 | **File Operations** | Full functionality | Full functionality |
 | **Local Device Memory** | Full functionality | Full functionality |
-| **Screen Analysis** | Supported (via local vision/OCR tools) | Supported (local or cloud-assisted) |
-| **Routine Reasoning** | Supported via local LLM | Supported (local-first) |
-| **Web Search & Browsing** | Gracefully disabled with clear audio notice | Full functionality |
-| **Cloud Model Routing** | Auto-fallback to local model | Dynamic hybrid routing |
+| **Screen Analysis** | Supported (via local tools) | Supported (Cloud vision or local tools) |
+| **Conversational Reasoning**| Offline fallback notice / Optional local model | Full Gemini cloud intelligence |
+| **Web Search & Browsing** | Gracefully disabled with clear audio notice | Full functionality via Gemini grounding & Playwright |
+| **Speech-to-Text** | Optional offline Whisper fallback | Primary Gemini cloud transcription |
 
 **Offline Resilience Principle:** Disconnection from the internet must never brick or disable AURA's local operating system capabilities.
 
@@ -512,16 +516,11 @@ The dedicated Settings panel allows configuration of:
 
 ---
 
-## 34. Technical Decisions & Benchmark Scope
-
-### Approved Technology Baseline
-The core programming languages, frameworks, runtimes, and libraries are permanently locked and governed by [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md) (Python 3.12, `uv`, PySide6/QML, `sounddevice`, `pywebrtc-audio`, Silero VAD, `faster-whisper`, `llama.cpp` / `llama-server`, Qwen3-TTS, Pydantic v2, `pywinauto`, `pywin32`, Playwright, `mss`, SQLite / SQLAlchemy / Alembic, `keyring`, `pytest`, PyInstaller, Inno Setup).
-
-### Benchmark-Dependent Decisions Still Open
-The following model checkpoints and hardware-tuning configurations remain intentionally uncommitted and will be evaluated empirically against target hardware:
-1. **STT Model Checkpoint:** Selection of the exact `faster-whisper` model checkpoint and streaming latency tuning parameters.
-2. **Local LLM Model & Quantization:** Selection of the exact local LLM model weights, GGUF quantization format, context window size, and GPU offload layer allocation.
-3. **Cloud AI Provider Selection:** Selection of the initial default cloud reasoning provider adapter (e.g., Gemini, OpenAI, Anthropic).
-4. **Local TTS Model & Voice Profile:** Selection of the exact Qwen3-TTS checkpoint and masculine acoustic voice profile.
-5. **Acoustic & VAD Tuning:** Calibration of Silero VAD sensitivity and WebRTC AEC3 preprocessing thresholds.
-6. **Default Global Keyboard Shortcuts:** Final key combinations for assistant toggle and Emergency Stop.
+## 34. Technical Decisions & Architecture Baseline
+The core programming languages, frameworks, runtimes, and libraries are governed by [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md) and [ARCHITECTURE.md](file:///c:/projects/AURA/ARCHITECTURE.md):
+* **Primary V1 Baseline:** Python 3.12, `uv`, PySide6 / QML, `sounddevice`, `pywebrtc-audio`, Silero VAD, Google GenAI SDK (`google-genai`, `gemini-3.7-flash`), Pydantic v2, `pywinauto`, `pywin32`, Playwright, `mss`, SQLite / SQLAlchemy / Alembic, `keyring` (Windows Credential Manager), `pytest`.
+* **Optional / Offline Fallback Candidates:** `faster-whisper` (`large-v3-turbo` with CTranslate2), `llama.cpp` (`llama-server`), local TTS engines (Qwen3-TTS / Kokoro ONNX).
+* **Decisions Evaluated in Respective Stages:**
+  1. **TTS Engine Selection (Stage 4):** Evaluated pragmatically across cloud audio, Qwen3-TTS, and Kokoro ONNX based on latency, acoustic quality, implementation simplicity, and reliability.
+  2. **Default Global Keyboard Shortcuts:** Final key combinations for assistant toggle and Emergency Stop.
+  3. **Acoustic & VAD Calibration:** Ongoing tuning of Silero VAD sensitivity thresholds for edge environments.

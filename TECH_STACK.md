@@ -69,27 +69,21 @@ If a proposed implementation requires a technology that conflicts with `TECH_STA
 * **Policy:** Energy/RMS-based detectors may be used exclusively for synthetic unit tests and diagnostics; they must not replace Silero VAD in production.
 
 ### Speech-to-Text (STT)
-* **Engine:** `faster-whisper`.
-* **Inference Runtime:** CTranslate2.
-* **Model Checkpoint:** **BENCHMARK-LOCKED** (selected via empirical latency/accuracy benchmarking on target hardware).
-* **Policy:** Transcription must remain local; silent routing to cloud STT services is strictly forbidden.
+* **Primary Engine:** Google GenAI Cloud Audio Transcription (`google-genai` SDK).
+* **Model Checkpoint:** `gemini-3.7-flash`.
+* **Audio Format:** 16kHz mono 16-bit PCM WAV (in-memory payload).
+* **Offline Fallback Candidate:** `faster-whisper` (`large-v3-turbo` via CTranslate2 runtime).
+* **Policy:** Primary transcription utilizes Gemini cloud transcription; completed volatile speech utterances are transmitted over TLS for transcription. Offline fallback is retained for future offline capability but is not loaded during normal cloud operation.
 
-### Local Language Model (Local LLM)
-* **Inference Engine:** `llama.cpp`.
-* **Service Architecture:** `llama-server` (HTTP API daemon).
-* **Model Checkpoint & Quantization:** **BENCHMARK-LOCKED** (selected via hardware-specific benchmarking).
-* **Policy:** The local LLM backend must remain swappable behind a standard interface. `llama.cpp` must not be replaced with Ollama or other wrappers without approval.
-
-### Cloud AI Provider Layer
-* **Architecture:** Swappable Provider Adapter Pattern.
-* **Initial Cloud Provider:** **BENCHMARK / IMPLEMENTATION DECISION** (Gemini, OpenAI, Anthropic, etc.).
-* **Constraint:** No single cloud provider is permanently locked; cloud data boundaries defined in `PRD.md` must be enforced.
+### Primary Intelligence & Conversation Layer
+* **Primary Engine:** Google GenAI Cloud Models (`gemini-3.7-flash` / Gemini 2.5/3.x) via official `google-genai` SDK.
+* **Tool Calling Mechanism:** Native Gemini Function Calling mapped to local typed Pydantic tools.
+* **Grounding & Web Information:** Native Gemini Search Grounding where fresh online information is required.
+* **Offline Fallback Candidate:** `llama.cpp` / `llama-server` (optional future capability; not a required normal V1 dependency).
 
 ### Text-to-Speech (TTS)
-* **Primary Local TTS Engine:** Qwen3-TTS.
-* **Exact Model & Voice Profile:** **BENCHMARK-LOCKED** (masculine, calm, JARVIS-like acoustic persona).
-* **Low-Resource Fallback Engine:** Kokoro ONNX.
-* **Policy:** TTS engine implementation must remain modular and replaceable behind standard acoustic interfaces.
+* **Evaluation Strategy:** Evaluated pragmatically in Stage 4 across cloud audio, Qwen3-TTS, and Kokoro ONNX based on latency, acoustic quality, implementation simplicity, and reliability.
+* **Persona:** Masculine, calm, JARVIS-like acoustic persona.
 
 ### Typed Schemas & Parameter Validation
 * **Schema & Validation Framework:** Pydantic v2.
@@ -105,9 +99,9 @@ If a proposed implementation requires a technology that conflicts with `TECH_STA
 * **API Interface:** Python Async API.
 * **Policy:** Selenium or coordinate-based browser clicking is strictly prohibited.
 
-### Screen Capture
+### Screen Capture & Vision
 * **Screen Snapping Library:** `mss`.
-* **Scope:** Task-scoped, on-demand visual capture only; discarded immediately after analysis.
+* **Vision Model:** Gemini Vision (task-scoped, on-demand visual capture only, discarded immediately after analysis; requires explicit user command and cloud transmission permission).
 
 ### Persistence & Data Storage
 * **Embedded Database Engine:** SQLite.
@@ -135,34 +129,38 @@ If a proposed implementation requires a technology that conflicts with `TECH_STA
 
 ---
 
-## 3. Process & Runtime Separation Architecture
+## 3. Five-Layer Architecture & Process Topology
 
-To prevent runtime instability, CUDA/memory contention, and GUI thread blocking, AURA enforces a multi-process boundary:
+AURA organizes system responsibilities into five clean, decoupled layers without unnecessary microservices or redundant routing infrastructure:
 
 ```
- ┌─────────────────────────────────────────────────────────────┐
- │                   AURA Core / GUI Process                   │
- │           (PySide6 / QML + Tool Orchestration)             │
- └───────────────┬─────────────────────────────┬───────────────┘
-                 │ (Async IPC / HTTP / Queue)  │
-                 ▼                             ▼
- ┌─────────────────────────────┐ ┌─────────────────────────────┐
- │    Local LLM Subprocess     │ │   Audio Processing Worker   │
- │       (llama-server)        │ │  (Silero VAD + WebRTC AEC3) │
- └─────────────────────────────┘ └──────────────┬──────────────┘
-                                                │
-                                 ┌──────────────┴──────────────┐
-                                 ▼                             ▼
-                  ┌─────────────────────────────┐ ┌─────────────────────────────┐
-                  │      Local STT Worker       │ │      Local TTS Worker       │
-                  │      (faster-whisper)       │ │     (Qwen3-TTS / Kokoro)    │
-                  └─────────────────────────────┘ └─────────────────────────────┘
+ ┌─────────────────────────────────────────────────────────────────────────┐
+ │ 1. INPUT LAYER                                                          │
+ │    Microphone (sounddevice WASAPI) ──► Silero VAD / WebRTC              │
+ │    ──► In-Memory PCM16 WAV ──► Gemini Cloud Transcription               │
+ ├─────────────────────────────────────────────────────────────────────────┤
+ │ 2. INTELLIGENCE LAYER                                                   │
+ │    Gemini Cloud Brain (gemini-3.7-flash)                                │
+ │    Conversational Reasoning │ Search Grounding │ Structured Tool Calls  │
+ ├─────────────────────────────────────────────────────────────────────────┤
+ │ 3. TOOL & EXECUTION LAYER (Local)                                       │
+ │    Typed Pydantic Tools ──► Windows UIA (pywinauto/win32)               │
+ │    ──► Browser (Playwright) ──► Files / System Operations               │
+ ├─────────────────────────────────────────────────────────────────────────┤
+ │ 4. SAFETY LAYER (Local)                                                 │
+ │    Authoritative State Engine │ Physical On-Screen Confirmation Dialogs │
+ │    Action Outcome Verification │ Global Emergency Stop                  │
+ ├─────────────────────────────────────────────────────────────────────────┤
+ │ 5. PERSISTENCE LAYER (Local)                                            │
+ │    SQLite (Structured Semantic Facts) │ Windows Credential Manager      │
+ │    Local Action Audit Logs                                              │
+ └─────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Architectural Separation Objectives:
-1. **Zero GUI Freezing:** No machine learning inference, audio processing, or blocking system I/O may run on the Qt UI thread.
-2. **Runtime Isolation:** Heavy C++ runtimes (CTranslate2, ONNX Runtime, llama.cpp) run in dedicated worker processes to prevent memory leaks or DLL conflicts from crashing the desktop interface.
-3. **Independent Lifecycle:** Individual workers can be restarted or updated without terminating the user's active session.
+1. **Zero GUI Freezing:** No cloud API calls, audio processing, or blocking system I/O may run on the Qt UI thread.
+2. **Deterministic Tool Gating:** AI models cannot directly execute system actions; all execution passes through typed local tool schemas.
+3. **Independent Lifecycles:** Audio, cloud intelligence, and tool execution remain cleanly separated for ease of debugging, maintenance, and learning.
 
 ---
 
@@ -170,9 +168,8 @@ To prevent runtime instability, CUDA/memory contention, and GUI thread blocking,
 
 | Classification | Technologies | Rules & Constraints |
 | :--- | :--- | :--- |
-| **LOCKED TECHNOLOGY** | • Python 3.12.x<br>• `uv` (`pyproject.toml`, `uv.lock`)<br>• PySide6 + Qt Quick / QML<br>• `sounddevice` (WASAPI)<br>• `pywebrtc-audio`<br>• Silero VAD (ONNX Runtime CPU)<br>• `faster-whisper` (CTranslate2)<br>• `llama.cpp` (`llama-server`)<br>• Qwen3-TTS architecture<br>• Pydantic v2<br>• `pywinauto` (UIA backend)<br>• `pywin32`<br>• Playwright (Async API)<br>• `mss`<br>• SQLite + SQLAlchemy 2.x + Alembic<br>• `keyring` (Windows Credential Manager)<br>• `pytest` + `pytest-qt`<br>• PyInstaller + Inno Setup | **Non-negotiable baseline.** May NOT be changed, swapped, or substituted without explicit user approval. |
-| **BENCHMARK-LOCKED** | • Exact Whisper / STT model checkpoint<br>• Exact Local LLM checkpoint & quantization format<br>• LLM context window & GPU offload parameters<br>• Exact Qwen3-TTS model weights & voice profile<br>• Default Cloud AI reasoning provider<br>• STT / VAD latency & sensitivity thresholds | The surrounding engine/wrapper is fixed, but exact checkpoints and configurations must be selected via empirical benchmarking against target hardware. |
-| **FUTURE / OPTIONAL** | • Kokoro ONNX (low-resource fallback TTS)<br>• Additional Cloud AI Provider Adapters<br>• Third-Party Tool Plugins (Spotify, GitHub, Gmail SDKs)<br>• Windows Installer script configuration | Optional or deferred capabilities. Do not introduce speculative dependencies until required by an active task. |
+| **PRIMARY LOCKED BASELINE** | • Python 3.12.x<br>• `uv` (`pyproject.toml`, `uv.lock`)<br>• PySide6 + Qt Quick / QML<br>• `sounddevice` (WASAPI)<br>• `pywebrtc-audio`<br>• Silero VAD (ONNX Runtime CPU)<br>• Google GenAI SDK (`google-genai`, `gemini-3.7-flash`)<br>• Pydantic v2<br>• `pywinauto` (UIA backend)<br>• `pywin32`<br>• Playwright (Async API)<br>• `mss`<br>• SQLite + SQLAlchemy 2.x + Alembic<br>• `keyring` (Windows Credential Manager)<br>• `pytest` + `pytest-qt`<br>• PyInstaller + Inno Setup | **Primary V1 baseline.** Built for simplicity, high responsiveness, safety, and maintainability. |
+| **OFFLINE / FUTURE FALLBACK** | • `faster-whisper` (`large-v3-turbo` with CTranslate2)<br>• `llama.cpp` (`llama-server`)<br>• Local TTS engines (Qwen3-TTS / Kokoro ONNX)<br>• Third-Party Tool Plugins | Optional offline or deferred capabilities. Retained for future offline capability but not loaded during normal V1 cloud operation. |
 
 ---
 
