@@ -14,17 +14,17 @@
 **A voice-first AI desktop assistant that can understand, act, verify, and stay under your control.**
 
 <p>
-  <img src="https://img.shields.io/badge/Platform-Windows_11-0078D4?style=for-the-badge&logo=windows11&logoColor=white" />
-  <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" />
-  <img src="https://img.shields.io/badge/Gemini-Live_AI-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white" />
-  <img src="https://img.shields.io/badge/PySide6-Native_UI-41CD52?style=for-the-badge&logo=qt&logoColor=white" />
+  <img src="https://img.shields.io/badge/Platform-Windows_11-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="Windows 11" />
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12" />
+  <img src="https://img.shields.io/badge/Gemini-Live_AI-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Gemini Live" />
+  <img src="https://img.shields.io/badge/PySide6-Native_UI-41CD52?style=for-the-badge&logo=qt&logoColor=white" alt="PySide6" />
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/Voice-English%20%7C%20Hindi%20%7C%20Hinglish-black?style=flat-square" />
-  <img src="https://img.shields.io/badge/Safety-Permission_Gated-success?style=flat-square" />
-  <img src="https://img.shields.io/badge/Status-AURA_V1_Live-brightgreen?style=flat-square" />
-  <img src="https://img.shields.io/badge/Build-Portable_EXE-blueviolet?style=flat-square" />
+  <img src="https://img.shields.io/badge/Voice-English%20%7C%20Hindi%20%7C%20Hinglish-black?style=flat-square" alt="Voice Languages" />
+  <img src="https://img.shields.io/badge/Safety-Permission_Gated-success?style=flat-square" alt="Safety" />
+  <img src="https://img.shields.io/badge/Status-AURA_V1_Live-brightgreen?style=flat-square" alt="Status" />
+  <img src="https://img.shields.io/badge/Build-Portable_EXE-blueviolet?style=flat-square" alt="Portable Build" />
 </p>
 
 <br/>
@@ -39,7 +39,7 @@
 
 **AURA** is a native Windows AI assistant built to go beyond answering questions.
 
-It listens to natural voice commands, holds real-time conversations, understands English/Hindi/Hinglish, invokes strictly registered local tools, performs desktop actions, verifies important outcomes, and speaks back — all through a safety-first execution layer.
+It listens to natural voice commands, holds real-time conversations, understands English, Hindi and Hinglish, invokes strictly registered local tools, performs desktop actions, verifies important outcomes, and speaks back through a safety-first execution layer.
 
 ```diff
 + Real-time voice conversation
@@ -51,12 +51,12 @@ It listens to natural voice commands, holds real-time conversations, understands
 + System volume control
 + Physical confirmation for risky actions
 + Emergency STOP
-+ Barge-in / interrupt while AURA is speaking
++ Barge-in while AURA is speaking
 + Verified execution instead of fake "Done" responses
 + Portable Windows build
 ```
 
-AURA is being built around one simple idea:
+AURA is built around one simple principle:
 
 > **AI may decide what should happen. Local deterministic code decides whether it is allowed to happen.**
 
@@ -68,11 +68,11 @@ Most assistants can answer:
 
 > *"How do I open Chrome?"*
 
-AURA is designed to actually:
+AURA is designed to actually respond to:
 
 > *"Open Chrome."*
 
-…and then execute the action through a validated local tool, verify the result, and report what actually happened.
+...and then execute the action through a validated local tool, verify the result, and report what actually happened.
 
 That distinction powers the entire project.
 
@@ -80,29 +80,29 @@ That distinction powers the entire project.
 |---|---|
 | Gives instructions | Executes supported actions |
 | Mostly text-first | Voice-first |
-| Generic tool calls | Typed + validated local tools |
+| Generic tool calls | Typed and validated local tools |
 | May assume success | Verifies important outcomes |
-| One language style | English + Hindi + Hinglish |
-| Hidden permission logic | Deterministic local safety policy |
-| Voice confirmation can be risky | Sensitive actions require physical confirmation |
+| Generic language interaction | English + Hindi + Hinglish |
+| Model-controlled decisions | Deterministic local safety policy |
+| Voice approval may be risky | Sensitive actions require physical confirmation |
 
 ---
 
 ## 🎙️ Real-Time Voice Core
 
-AURA uses a persistent **Gemini Live** session for low-latency, bidirectional voice interaction.
+AURA uses a persistent **Gemini Live** session for low-latency bidirectional voice interaction.
 
 ```mermaid
 flowchart LR
-    U["🎙️ You"] --> MIC["Microphone"]
-    MIC --> WEBRTC["WebRTC\nAEC • NS • AGC"]
+    U["You"] --> MIC["Microphone"]
+    MIC --> WEBRTC["WebRTC<br/>AEC • NS • AGC"]
     WEBRTC --> VAD["Silero VAD"]
     VAD --> LIVE["Gemini Live"]
-    LIVE --> BRAIN["Intent / Conversation"]
+    LIVE --> BRAIN["Intent & Conversation"]
     BRAIN --> TOOLS["AURA Tool Layer"]
     TOOLS --> OS["Windows / Files / Browser"]
     LIVE --> AUDIO["24 kHz Audio"]
-    AUDIO --> SPK["🔊 Speaker"]
+    AUDIO --> SPK["Speaker"]
     SPK -. "AEC reference" .-> WEBRTC
 ```
 
@@ -110,30 +110,47 @@ flowchart LR
 
 - Persistent conversation while **ACTIVE**
 - English, Hindi and Hinglish
-- Real-time input/output transcription
+- Real-time input and output transcription
 - Natural multi-turn context
-- Local + server-side barge-in
-- Speaker output is fed back into echo cancellation
+- Local and server-side barge-in
+- Speaker output fed back into echo cancellation
 - Temporary audio gaps do not terminate a speaking turn
-- `turn_complete` does not kill the Live session
+- `turn_complete` does not terminate the Live session
 
 ---
 
 ## 🧠 AURA State Engine
 
-AURA exposes a small, deterministic public state machine:
+AURA exposes a small deterministic public state machine:
 
 ```text
-INACTIVE
-   │
-   ▼
-LISTENING ──────► PROCESSING ──────► EXECUTING
-   ▲                                      │
-   │                                      ▼
-   └────────────── SPEAKING ◄─────────────┘
-                      │
-                      ▼
-                    ERROR
+              ┌─────────────┐
+              │  INACTIVE   │
+              └──────┬──────┘
+                     │ Activate
+                     ▼
+              ┌─────────────┐
+              │  LISTENING  │
+              └──────┬──────┘
+                     │ Speech
+                     ▼
+              ┌─────────────┐
+              │ PROCESSING  │
+              └──────┬──────┘
+                     │
+                     ▼
+              ┌─────────────┐
+              │  EXECUTING  │
+              └──────┬──────┘
+                     │
+                     ▼
+              ┌─────────────┐
+              │  SPEAKING   │
+              └──────┬──────┘
+                     │
+                     └──────────────► LISTENING
+
+Any runtime failure may transition to ERROR.
 ```
 
 ### Privacy invariant
@@ -142,7 +159,7 @@ LISTENING ──────► PROCESSING ──────► EXECUTING
 
 When AURA is inactive, microphone access is stopped and no background voice listening continues.
 
-On Windows lock/sleep, the microphone is stopped and AURA returns to an inactive-safe state.
+On Windows lock or sleep, the microphone is stopped and AURA returns to an inactive-safe state.
 
 ---
 
@@ -150,20 +167,25 @@ On Windows lock/sleep, the microphone is stopped and AURA returns to an inactive
 
 ### 🪟 Windows Control
 
+AURA can:
+
 - Open supported applications
 - Focus running applications
 - Gracefully close applications
 - List open windows
-- Read the active window metadata
-- Type literal text into supported focused apps
+- Read active-window metadata
+- Type literal text into supported focused applications
 - Press allowlisted navigation keys
 
 Examples:
 
 ```text
 "AURA, open Chrome."
+
 "Notepad kholo."
+
 "Type: Meeting moved to 4 PM."
+
 "Which window is active?"
 ```
 
@@ -171,20 +193,27 @@ Examples:
 
 ### 📁 Files & Folders
 
-AURA operates inside approved user locations such as **Desktop, Downloads and Documents**.
+AURA operates only inside approved user locations such as **Desktop, Downloads and Documents**.
 
-- Find files by metadata
-- Get file information
+It can:
+
+- Find files using metadata
+- Read file information
 - Open files
 - Reveal files in File Explorer
 - Create folders
-- Rename files/folders
-- Move files/folders
+- Rename files and folders
+- Move files and folders
+
+Examples:
 
 ```text
 "Downloads mein latest PDF dhundo."
+
 "Open that file."
+
 "Create a folder called Assignments."
+
 "Move this file to Documents."
 ```
 
@@ -194,36 +223,54 @@ AURA operates inside approved user locations such as **Desktop, Downloads and Do
 
 ### 🌐 Browser Automation
 
-AURA uses **Playwright** for semantic browser interaction.
+AURA uses semantic browser automation instead of unrestricted coordinate clicking.
+
+It can:
 
 - Open browser pages
 - Navigate to URLs
 - Search the web
 - Read basic page information
-- Click semantic elements
+- Click supported semantic elements
 - Type into supported fields
 - Press Enter
 
-Instead of trusting random screen coordinates, AURA prefers:
+AURA prefers targets such as:
 
 ```text
-role → accessible name → label → semantic text
+Role
+Accessible Name
+Label
+Semantic Text
 ```
 
-This keeps browser automation more predictable and auditable.
+instead of arbitrary:
+
+```text
+X / Y screen coordinates
+```
+
+This makes browser automation more predictable and auditable.
 
 ---
 
 ### 🔊 System Audio
 
-- Read current master volume
+AURA can:
+
+- Read the current master volume
 - Set volume from `0–100`
-- Mute/unmute system audio
+- Mute system audio
+- Unmute system audio
 - Verify the resulting value
+
+Examples:
 
 ```text
 "Volume 30 percent kar do."
+
 "Mute kar."
+
 "Current volume kya hai?"
 ```
 
@@ -231,12 +278,17 @@ This keeps browser automation more predictable and auditable.
 
 ### 🧮 Utility Tools
 
-- AURA runtime/status query
+AURA also includes lightweight utility capabilities such as:
+
+- Runtime/status query
 - Safe calculations
 - Structured tool results
 
+Examples:
+
 ```text
 "What is your current status?"
+
 "Calculate 144 divided by 12."
 ```
 
@@ -244,22 +296,24 @@ This keeps browser automation more predictable and auditable.
 
 ## 🛡️ Safety Is Part of the Architecture
 
-AURA does **not** give the language model unrestricted access to your computer.
+AURA does **not** give the language model unrestricted access to the computer.
 
-Every real action flows through a local safety boundary:
+Every real action passes through a local safety boundary.
 
 ```mermaid
 flowchart LR
-    G["Gemini\nIntent"] --> R["Typed Tool Registry"]
+    G["Gemini Intent"] --> R["Typed Tool Registry"]
     R --> V["Pydantic Validation"]
     V --> P["Permission Engine"]
+
     P -->|Safe| E["Execute"]
     P -->|Risky| C["Physical Confirmation"]
     C --> E
     P -->|Blocked| X["Reject"]
+
     E --> Z["Verify"]
     Z --> A["Audit Result"]
-    A --> S["AURA Speaks Outcome"]
+    A --> S["AURA Reports Outcome"]
 ```
 
 ### Core protections
@@ -271,7 +325,7 @@ flowchart LR
 + Execution verification
 + Emergency STOP
 + Structured audit events
-+ App allowlisting
++ Application allowlisting
 + Sandboxed filesystem access
 + Safe browser schemes
 + No model-supplied executable paths
@@ -281,7 +335,9 @@ flowchart LR
 + No automatic password / OTP / card handling
 ```
 
-### Physical confirmation
+---
+
+## ✅ Physical Confirmation
 
 For confirmation-gated actions, saying:
 
@@ -289,24 +345,28 @@ For confirmation-gated actions, saying:
 "yes"
 "haan"
 "do it"
+"confirm"
 ```
 
-is **not** sufficient.
+is **not sufficient**.
 
-The user must physically approve the pending action in AURA's desktop UI.
+The user must physically approve the pending action through AURA's desktop interface.
+
+This prevents voice input, background speech, or model output from accidentally authorizing sensitive actions.
 
 ---
 
 ## 🚨 Emergency STOP
 
-AURA includes an Emergency STOP path designed to cancel active work immediately.
+AURA includes an Emergency STOP mechanism designed to cancel active work immediately.
 
-It can cancel:
+It can stop:
 
-- active tool execution
-- queued speaker output
-- pending confirmation
-- stale tool results
+- Active tool execution
+- Queued speaker output
+- Pending confirmation
+- Stale tool results
+- Pending automated actions
 
 The goal is simple:
 
@@ -319,40 +379,40 @@ The goal is simple:
 ```text
 AURA
 │
-├── 🎙️ INPUT
+├── INPUT
 │   ├── sounddevice / WASAPI
 │   ├── WebRTC AEC + NS + AGC
 │   └── Silero VAD
 │
-├── 🧠 INTELLIGENCE
+├── INTELLIGENCE
 │   └── Gemini Live
 │
-├── 🔧 TOOL SYSTEM
+├── TOOL SYSTEM
 │   ├── ToolRegistry
-│   ├── Pydantic validation
+│   ├── Pydantic Validation
 │   ├── ToolCoordinator
 │   └── Verification
 │
-├── 🛡️ SAFETY
+├── SAFETY
 │   ├── PermissionEngine
 │   ├── ConfirmationEngine
 │   ├── Emergency STOP
-│   └── Audit events
+│   └── Audit Events
 │
-├── 🪟 WINDOWS
+├── WINDOWS
 │   ├── ApplicationManager
 │   ├── WindowManager
 │   ├── KeyboardManager
 │   └── SystemAudioManager
 │
-├── 📁 FILESYSTEM
+├── FILESYSTEM
 │   ├── PathResolver
 │   └── FileSystemManager
 │
-├── 🌐 BROWSER
+├── BROWSER
 │   └── Playwright BrowserController
 │
-└── 🖥️ UI
+└── UI
     └── PySide6 + QML
 ```
 
@@ -369,7 +429,7 @@ AURA
 | Gemini SDK | **google-genai** |
 | Microphone | **sounddevice / WASAPI** |
 | Audio Processing | **WebRTC AEC / NS / AGC** |
-| Voice Activity Detection | **Silero VAD (ONNX)** |
+| Voice Activity Detection | **Silero VAD using ONNX** |
 | Validation | **Pydantic v2** |
 | Windows Automation | **pywinauto + pywin32** |
 | Browser Automation | **Playwright** |
@@ -383,15 +443,16 @@ AURA
 
 ## 🔐 Privacy Model
 
-AURA deliberately keeps several boundaries strict:
+AURA deliberately keeps several boundaries strict.
 
 - Raw microphone audio is not intentionally persisted
-- Conversation audio/transcripts are treated as ephemeral runtime data
+- Conversation audio and transcripts are treated as ephemeral runtime data
 - API keys are never hardcoded into the repository
-- Gemini credentials are stored through **Windows Credential Manager**
-- File search is metadata-oriented unless an explicit tool needs more
-- Passwords, OTPs and card/security credentials are not automatically handled
+- Gemini credentials are stored using **Windows Credential Manager**
+- File access is restricted through approved path resolution
+- Passwords, OTPs and payment/security credentials are not automatically handled
 - Inactive mode shuts down microphone access
+- Arbitrary local system access is not exposed to the language model
 
 ---
 
@@ -404,10 +465,11 @@ Windows 11
 Python 3.12
 uv
 Google Gemini API key
-Microphone + speakers/headphones
+Microphone
+Speakers or headphones
 ```
 
-### 1. Clone and enter the project
+### 1. Clone the repository
 
 ```powershell
 git clone <repository-url>
@@ -426,7 +488,7 @@ uv sync
 uv run aura-configure-gemini
 ```
 
-The key is stored through Windows Credential Manager — not committed to the repository.
+The API key is stored using Windows Credential Manager and is not committed to the repository.
 
 ### 4. Start AURA
 
@@ -434,13 +496,15 @@ The key is stored through Windows Credential Manager — not committed to the re
 uv run aura
 ```
 
-AURA starts **INACTIVE** by design. Activate it from the desktop interface when you want microphone access.
+AURA starts **INACTIVE** by design.
+
+Activate it from the desktop interface only when you want microphone access.
 
 ---
 
 ## 📦 Portable Windows Build
 
-AURA can also be packaged as a native Windows portable build.
+AURA can also be packaged as a portable Windows application.
 
 ```text
 dist/
@@ -449,9 +513,11 @@ dist/
     └── _internal/
 ```
 
-> **Keep `AURA.exe` and `_internal` together.** The executable is part of the complete portable folder, not a standalone single-file binary.
+> **Keep `AURA.exe` and `_internal` together.**
 
-No global installation is required for the portable build.
+`AURA.exe` is part of the complete portable folder and is not intended to be separated from its runtime files.
+
+No global installation is required.
 
 ---
 
@@ -463,22 +529,22 @@ Run the complete test suite:
 uv run pytest -v
 ```
 
-The project includes coverage for areas such as:
+The project contains automated coverage for areas including:
 
-- state transitions
-- audio lifecycle
+- State transitions
+- Audio lifecycle
 - Gemini Live session handling
-- speaker playback
-- barge-in
-- tool schema validation
-- permission policies
-- physical confirmations
-- tool coordination
-- Windows app resolution
-- filesystem sandboxing
-- browser tools
-- system volume
-- security invariants
+- Speaker playback
+- Barge-in
+- Tool schema validation
+- Permission policies
+- Physical confirmations
+- Tool coordination
+- Windows application resolution
+- Filesystem sandboxing
+- Browser tools
+- System volume
+- Security invariants
 
 ---
 
@@ -490,74 +556,145 @@ You   : AURA, activate.
 AURA  : Ready.
 
 You   : Open Chrome.
+
 AURA  : Opening Chrome.
 
 You   : Open Notepad and type "Project meeting at 4 PM."
+
 AURA  : Done.
 
 You   : Set volume to 25 percent.
+
 AURA  : Volume set to 25 percent.
 
 You   : Downloads mein latest PDF dhundo.
+
 AURA  : I found the matching file.
 
 You   : Stop.
+
 AURA  : Stopped.
 ```
 
 ---
 
-## 🗺️ Roadmap
+# 🗺️ Roadmap
 
-### ✅ AURA V1 — Core Desktop Assistant
+## ✅ AURA V1 — Core Desktop Assistant
 
 - [x] Native Windows desktop shell
 - [x] Strict ACTIVE / INACTIVE privacy
 - [x] Real-time Gemini Live voice
-- [x] English / Hindi / Hinglish
-- [x] Barge-in / interruption
+- [x] English / Hindi / Hinglish interaction
+- [x] Persistent multi-turn conversation
+- [x] Barge-in and interruption
 - [x] Safe typed tool framework
 - [x] Physical confirmation system
-- [x] Windows app control
+- [x] Windows application control
 - [x] Keyboard input
+- [x] Window management
 - [x] Sandboxed file operations
 - [x] Semantic browser automation
-- [x] Master volume control
+- [x] System volume control
 - [x] Emergency STOP
+- [x] Execution verification
 - [x] Portable Windows build
 
-### 🔥 AURA V2 — Daily Assistant
+---
 
-Planned next:
+## 🔥 AURA V2 — Daily Assistant
 
-- [ ] Fixed consistent AURA voice across sessions
+AURA V2 will evolve the project from a command-oriented desktop assistant into a practical everyday computer assistant.
+
+### Voice & Intelligence
+
+- [ ] Fixed, consistent AURA voice across every session
 - [ ] Automatic specialist-model routing
-- [ ] Chrome as AURA's default browser
-- [ ] Personal / Infinity / College Chrome profile awareness
-- [ ] Reuse relevant existing browser tabs
-- [ ] Visible computer-use workflows
-- [ ] **"ChatGPT se karwa"** → open ChatGPT visibly, type the prompt, send and retrieve result
-- [ ] Visible Gmail drafting
-- [ ] ChatGPT → Gmail cross-app workflows
-- [ ] Bounded multi-step task orchestration
-- [ ] Better daily productivity workflows
+- [ ] Lightweight model for simple tasks
+- [ ] Higher-quality models for writing and productivity
+- [ ] Deep-reasoning model only when genuinely required
+- [ ] Keep desktop execution separate from expensive reasoning
 
-> V2 is intentionally planned around **visible computer use**: when AURA works on a website, the user should be able to watch the action happen on screen.
+### Browser Intelligence
+
+- [ ] Google Chrome as AURA's default browser
+- [ ] Personal Chrome profile awareness
+- [ ] Infinity Chrome profile awareness
+- [ ] College Chrome profile awareness
+- [ ] Remember current browser/profile context during a task
+- [ ] Reuse relevant existing browser tabs where possible
+- [ ] Prevent unnecessary duplicate tabs
+- [ ] Use Edge only when explicitly requested
+
+### Daily Productivity
+
+- [ ] Understand high-level everyday tasks
+- [ ] Ask only for genuinely missing details
+- [ ] Convert casual conversation into structured task briefs
+- [ ] Bounded multi-step task orchestration
+- [ ] Professional email drafting
+- [ ] Better rewriting and summarization
+- [ ] Cross-application workflows
+
+### Visible Computer Use
+
+- [ ] **"ChatGPT se karwa"**
+- [ ] Open ChatGPT visibly in Chrome
+- [ ] Convert conversation into a clean prompt
+- [ ] Type the prompt visibly on screen
+- [ ] Submit it visibly
+- [ ] Retrieve the response
+- [ ] Continue with natural follow-up prompts
+
+### Gmail Workflows
+
+- [ ] Open Gmail in the requested Chrome profile
+- [ ] Create visible email drafts
+- [ ] Type recipient, subject and body visibly
+- [ ] ChatGPT → Gmail cross-application workflow
+- [ ] Edit drafts through natural commands
+- [ ] Physical confirmation before sending
+- [ ] Verify successful send before reporting completion
+
+> **AURA V2 is intentionally designed around visible computer use. When AURA performs work on websites, the user should be able to watch the action happen on screen.**
+
+---
+
+## 🔮 Future Direction
+
+Once the Daily Assistant foundation is stable, AURA can expand into:
+
+- Google Calendar workflows
+- Google Drive workflows
+- Google Docs and Sheets interaction
+- Web form assistance
+- College portal workflows
+- Better task and reminder management
+- More advanced cross-application workflows
+- Additional specialist AI providers
+- Optional local/offline intelligence
+
+The goal is not to make AURA uncontrollably autonomous.
+
+The goal is to make it **useful enough to become a real daily assistant**.
 
 ---
 
 ## 🚫 Intentionally Not Allowed
 
-AURA currently avoids capabilities that would weaken the safety model:
+AURA avoids capabilities that would weaken its safety model.
 
 ```diff
-- Arbitrary CMD / PowerShell execution from the AI
+- Arbitrary CMD or PowerShell execution from AI
 - Model-supplied executable paths
 - Arbitrary filesystem access
 - Silent destructive actions
 - Random coordinate clicking
-- Automatic passwords / OTPs / card details
+- Automatic password handling
+- Automatic OTP handling
+- Automatic payment/card handling
 - Invisible final-action approval
+- Unbounded autonomous loops
 - Screen-reading / desktop vision in the current scope
 ```
 
@@ -565,29 +702,38 @@ AURA currently avoids capabilities that would weaken the safety model:
 
 ## 💡 Design Philosophy
 
-AURA is not trying to become an unrestricted autonomous bot.
+AURA is not intended to become an unrestricted autonomous bot.
 
-It is being built as a **controlled personal computer agent**:
+It is being built as a **controlled personal computer agent**.
 
 ```text
 Natural Conversation
-        ↓
-Intent
-        ↓
-Typed Local Tool
-        ↓
-Validation
-        ↓
+        │
+        ▼
+      Intent
+        │
+        ▼
+Typed Local Tool / Workflow
+        │
+        ▼
+    Validation
+        │
+        ▼
 Permission / Confirmation
-        ↓
-Execution
-        ↓
-Verification
-        ↓
+        │
+        ▼
+     Execution
+        │
+        ▼
+   Verification
+        │
+        ▼
 Truthful Response
 ```
 
-**Model intelligence + deterministic execution + user control.**
+### The core principle
+
+> **Model intelligence + deterministic execution + user control.**
 
 That is AURA.
 
@@ -600,7 +746,8 @@ That is AURA.
 ### **Parth Midha**
 
 B.Sc. (Hons.) Computer Science  
-Sri Guru Gobind Singh College of Commerce, University of Delhi
+Sri Guru Gobind Singh College of Commerce  
+University of Delhi
 
 <br/>
 
@@ -615,237 +762,3 @@ Sri Guru Gobind Singh College of Commerce, University of Delhi
 ⭐ **If AURA looks interesting, consider starring the repository.**
 
 </div>
-  * **Stage 3 (Primary Speech Transcription):** Primary Gemini cloud speech transcription (`gemini-3.7-flash`) via `google-genai` SDK, secure Windows Credential Manager storage via `keyring`, in-memory 16kHz PCM16 WAV encoding (zero disk persistence), and developer configuration/test CLI tools.
-  * **Stage 4 (Gemini Live Voice + Conversational Brain):** Real-time persistent Gemini Live bidirectional voice session (`gemini-3.1-flash-live-preview`), streaming 16kHz PCM input, streaming 24kHz PCM output playback via `SpeakerPlayer`, input & output live transcription, masculine professional persona with strict computer-tool guards, WebRTC AEC far-end reference feeding, local & server barge-in / interruption handling, and developer smoke test CLI.
-  * **Stage 5 (Safe Structured Tool & Function-Calling Framework):** Typed tool base class with Pydantic validation, RiskPolicy evaluation, physical on-screen confirmation engine, post-execution verification, persistent action audit logging, and full Gemini Live bidirectional tool execution coordination.
-  * **Stage 6 (Windows + Files + Browser Execution):** Deterministic Windows computer control (`open_application`, `close_application`, `list_open_windows`, `get_active_window`, `type_text`, `press_key`, `get_system_volume`, `set_system_volume`, `mute_system_volume`, `find_files`, `get_file_info`, `create_folder`, `rename_file`, `move_file`, `open_browser_url`).
-  * **Stage 7 (Screen Understanding, Structured Memory, Reminders, Settings):**
-    * **Task-Scoped Screen Understanding:** `describe_screen`, `inspect_active_window` with in-memory JPEG bytes, sensitive window privacy blocking, and Gemini Vision analysis.
-    * **Structured Local Long-Term Memory:** SQLite + SQLAlchemy + Alembic backed semantic memory (`remember`, `recall_memories`, `list_memories`, `forget_memory`, `update_memory`, `clear_all_memories` with physical confirmation gate and secret rejection).
-    * **One-Time Local Reminders, Timers & Alarms:** Deterministic thread scheduler loop with timezone-aware datetime validation, fire-once guarantee, and startup overdue recovery (`create_reminder`, `create_timer`, `create_alarm`, `list_pending_reminders`, `cancel_reminder`).
-    * **Persistent Settings:** SQLite-backed user configuration service with master privacy toggles (`screen_understanding_enabled`, `memory_enabled`, `reminder_sound_enabled`, `notification_preview_enabled`).
-    * **Desktop UI Overlays:** Restrained QML overlays/drawers for Memory Management and Settings, active reminder banner toasts, and screen capture transparency indicators.
-* **Currently Implemented AURA Runtime Capabilities:**
-  * Native desktop window UI shell with reactive status and state transitions (`INACTIVE`, `LISTENING`, `PROCESSING`, `EXECUTING`, `SPEAKING`, `ERROR`).
-  * Real-time microphone capture with Silero VAD and WebRTC AEC3 preprocessing.
-  * Bidirectional real-time voice streaming with Gemini Live (`gemini-3.1-flash-live-preview`).
-  * Native speaker playback with instant barge-in flushing on interruption.
-  * Deterministic OS automation across applications, files, system volume, and browser.
-  * Ephemeral task-scoped screen understanding with sensitive screen protection.
-  * Structured semantic long-term memory with secret detection and deduplication.
-  * One-time timezone-aware reminders, alarms, and countdown timers.
-  * Persistent user settings and action audit sink.
-* **Upcoming Implementation Stages:**
-  * **Stage 8:** Integration, Packaging & Release (MSIX/InnoSetup installer, system tray lifecycle, Windows startup registration, auto-updater).
-
----
-
-## Product Vision
-
-AURA is planned to eventually:
-* Operate as a native Windows 11 desktop assistant.
-* Use voice as the sole conversational and prompt input mechanism.
-* Support an explicit ACTIVE / INACTIVE master state for complete privacy control.
-* Understand English, Hinglish, colloquialisms, and casual speech.
-* Provide concise, professional, calm spoken responses.
-* Perform controlled Windows actions across applications, files, and system settings.
-* Use deterministic, registered tools for direct operating system actions.
-* Support a hybrid intelligence strategy combining local and cloud AI models.
-* Maintain utility offline for local system tasks and reasoning.
-* Execute multi-step tasks across safe intermediate steps.
-* Maintain structured semantic long-term memory locally.
-* Support temporary, task-scoped screen awareness on demand.
-* Require physical on-screen user confirmation for risky, destructive, or financial actions.
-* Maintain a persistent local action audit log.
-* Provide an immediate Emergency STOP mechanism via voice and global keyboard shortcut.
-
----
-
-## Core Principles
-
-### Voice First
-Voice is the exclusive input method for conversational queries and commands. There is no standard text-chat canvas.
-
-### Local First
-Local execution is preferred whenever technically feasible to ensure low latency, privacy, and offline resilience.
-
-### Privacy by State
-When INACTIVE, microphone access is completely severed, with zero voice capture, zero wake-word listening, and zero passive monitoring.
-
-### Tool First
-Operating system actions are executed via constrained, registered, and validated tools rather than granting arbitrary system access to AI models.
-
-### Permission Aware
-Permissions to access data, process data, transmit data externally, and perform actions are strictly separated.
-
-### Safe Automation
-Risky, destructive, financial, or irreversible actions require mandatory physical on-screen user confirmation. Spoken confirmation alone is not permitted for sensitive actions.
-
-### Honest Execution
-AURA verifies the outcome of actions whenever possible and reports failures or uncertainties honestly without fabricating success.
-
-### Extensible
-The architecture is designed so that AI providers, local models, voice engines, system tools, and third-party integrations remain modular and replaceable.
-
----
-
-## Planned Interaction Model
-
-The following diagram illustrates the conceptual processing pipeline for user requests. This represents the planned design and is not an implemented architecture:
-
-```
- User Voice Input
-        ↓
- Speech Understanding (STT)
-        ↓
- Intent Routing & Reasoning
-        ↓
- Tool Execution or AI Synthesis
-        ↓
- Action Execution / Answer Generation
-        ↓
- Post-Action Verification
-        ↓
- Spoken Voice Response (TTS)
-```
-
----
-
-## Safety & Privacy
-
-* **Hardware Isolation:** Microphone access is completely closed while INACTIVE.
-* **No Audio Persistence:** Raw voice audio streams are never saved to disk.
-* **No Transcript Persistence:** Verbatim conversation transcript logs are never stored persistently.
-* **Local Structured Memory:** Long-term memory stores only extracted semantic facts and user preferences locally.
-* **Secret Exclusion:** Passwords, OTPs, authentication tokens, payment details, and private keys are strictly excluded from memory storage.
-* **Cloud Data Boundaries:** Sensitive local files, screenshots, and clipboard data are not sent to cloud AI providers without explicit user consent.
-* **Mandatory On-Screen Confirmation:** Dangerous actions (file deletion, system shutdown, shell execution, purchases) mandate a physical on-screen button click.
-* **Emergency Stop:** Immediate cancellation of all automation and release of hardware controls upon trigger.
-* **Workstation Lock Barrier:** Sensitive actions, screen captures, and confirmation prompts are blocked while Windows is locked.
-
----
-
-## Project Documentation
-
-The project is governed by six core specification documents:
-
-* **[PRD.md](file:///c:/projects/AURA/PRD.md):** The product source of truth defining behavior, scope, permissions, safety model, and acceptance criteria.
-* **[DESIGN.md](file:///c:/projects/AURA/DESIGN.md):** The visual design-language source of truth. It defines color tokens, typography, spacing, and interaction styling derived from Apple design analysis, adapted specifically for a native Windows desktop assistant (not an ecommerce website clone).
-* **[TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md):** The approved technology source of truth defining locked programming runtimes, desktop frameworks, ML engines, and automation libraries.
-* **[AGENTS.md](file:///c:/projects/AURA/AGENTS.md):** The permanent engineering rulebook governing how AI coding agents must plan, inspect, implement, test, and report changes.
-* **[ARCHITECTURE.md](file:///c:/projects/AURA/ARCHITECTURE.md):** The approved technical architecture specification defining component boundaries, state machines, worker topologies, and IPC contracts.
-* **[README.md](file:///c:/projects/AURA/README.md):** The human-facing project overview and setup documentation.
-
----
-
-## Development Philosophy
-
-AURA will be constructed strictly through incremental development.
-
-Every major capability must:
-1. Have a clearly defined, atomic scope.
-2. Be implemented independently with minimal necessary changes.
-3. Include focused unit, integration, or synthetic testing.
-4. Pass verification before dependent features are introduced.
-5. Preserve existing working functionality without regressions.
-
-AI-assisted coding is permitted, provided all generated code is:
-* Understandable and clearly structured.
-* Testable and verified with evidence.
-* Explainable and maintainable by human developers.
-* Free from unnecessary abstractions and speculative bloat.
-
----
-
-## Target Platform
-
-* **Operating System:** Windows 11 (64-bit / x64)
-* **Environment:** Native Windows desktop application
-* **Approved Technology Baseline:** Defined in [TECH_STACK.md](file:///c:/projects/AURA/TECH_STACK.md) (Python 3.12, `uv`, PySide6 / QML, `sounddevice`, `pywebrtc-audio`, Silero VAD, Google GenAI SDK `google-genai` / `gemini-3.7-flash`, Pydantic v2, `pywinauto`, `pywin32`, Playwright, `mss`, SQLite / SQLAlchemy / Alembic, `keyring`). Optional offline fallback: `faster-whisper`, `llama.cpp`.
-
----
-
-## Planned Capability Areas
-
-All capability areas listed below represent planned roadmap items and are not currently implemented:
-
-* Voice capture and streaming audio processing
-* Local speech-to-text recognition
-* Intent classification and hybrid AI model routing
-* Local and cloud LLM inference integration
-* Windows application lifecycle and focus management
-* Local filesystem operations (find, open, move, copy, delete)
-* Controlled keyboard and mouse automation
-* Browser navigation and DOM interaction
-* On-demand screen capture and visual analysis
-* Registered deterministic tool execution framework
-* Local structured memory store
-* Local text-to-speech synthesis
-* Timers, alarms, and one-shot reminders
-* Background task management and notifications
-* Persistent local action audit logging
-* Visual safety confirmation dialogs
-* Desktop settings and memory editor interface
-* Self-contained Windows installer and executable packaging
-
----
-
-## V1 Capabilities
-
-* **Voice-First Interaction:** Exclusive voice prompt and conversation via streaming Gemini Live (`gemini-3.1-flash-live-preview`).
-* **Authoritative Privacy:** Strict ACTIVE / INACTIVE master state; zero mic capture, zero buffering when INACTIVE.
-* **Deterministic Windows Control:** Launch and focus apps, literal SendInput typing (Unicode, Hindi, Hinglish), volume control, and window inspection.
-* **Safe Filesystem & Browser Tools:** Sandboxed file discovery, revealing in Explorer, and browser navigation.
-* **Structured Semantic Memory:** Local SQLite long-term fact memory with secret filtering and user confirmation for clearing.
-* **One-Time Reminders & Timers:** Fire-once local countdown timers, alarms, and reminders.
-* **Security & Permission Gate:** Visual on-screen confirmation for sensitive actions; Emergency STOP; single-instance protection.
-
----
-
-## Explicit V1 Exclusions
-
-The following capabilities are strictly out of scope for V1:
-* Screen understanding / screenshot capture / vision analysis
-* Arbitrary shell / cmd.exe / PowerShell execution
-* Destructive file or folder deletion
-* Recurring scheduled automation (cron-style tasks)
-* Autonomous background agents
-* Mobile companion applications (iOS / Android)
-* Smart-home and IoT device automation
-
----
-
-## Development & Build Commands
-
-### Running in Development
-```powershell
-# Launch Native UI from source
-& "C:\projects\AURA\.venv\Scripts\python.exe" -m aura.app.main
-
-# Configure Gemini API Key (stored securely in Windows Credential Manager)
-& "C:\projects\AURA\.venv\Scripts\python.exe" -m aura.stt.configure
-
-# Execute Unit & Integration Test Suite (201 tests)
-& "C:\projects\AURA\.venv\Scripts\python.exe" -m pytest -v
-```
-
-### Production Release Build
-```powershell
-# Run Preflights & Build Standalone Windows Distribution (dist/AURA/AURA.exe)
-& "C:\projects\AURA\.venv\Scripts\python.exe" -m aura.build.release
-# or
-uv run aura-build
-```
-
-### Release Artifacts & Paths
-* **Standalone Executable:** `dist/AURA/AURA.exe`
-* **Inno Setup Installer Script:** `installer.iss` (Compiles with Inno Setup `ISCC.exe` to `release/AURA_Setup_v0.1.0.exe`)
-* **Per-User Database:** `%LOCALAPPDATA%\AURA\data\aura.db`
-* **Per-User Technical Logs:** `%LOCALAPPDATA%\AURA\logs\aura.log`
-* **Per-User State:** `%LOCALAPPDATA%\AURA\state\`
-
----
-
-## License
-
-Proprietary / All rights reserved.
