@@ -136,23 +136,40 @@ class AudioWorker:
 
     @staticmethod
     def _find_working_device() -> Optional[int]:
-        """Scan all input devices and return the index of the first one producing real audio.
+        """Scan all input devices and return the index of the best device producing real audio.
 
-        Probes each candidate for 0.5s. Returns None if no device produces signal,
-        in which case the caller should fall back to the system default.
+        Prioritizes connected Bluetooth/headsets, probes candidates, and selects the working input.
         """
-        SIGNAL_THRESHOLD = 0.001
+        SIGNAL_THRESHOLD = 0.0005
         devices = sd.query_devices()
         candidates: list[tuple[int, str]] = []
         for i, dev in enumerate(devices):
             if dev["max_input_channels"] > 0:
                 candidates.append((i, dev["name"]))
 
+        # Sort priority: active headsets / buds / bluetooth first
+        def _priority_score(item: tuple[int, str]) -> int:
+            name_lower = item[1].lower()
+            if any(k in name_lower for k in ("headset", "buds", "bluetooth", "airpods", "airdopes", "realme")):
+                return 0
+            if "sound mapper" in name_lower or "primary sound" in name_lower:
+                return 1
+            if "microphone array" in name_lower or "mic" in name_lower:
+                return 2
+            return 3
+
+        candidates.sort(key=_priority_score)
+
         for idx, name in candidates:
-            peak = AudioWorker._probe_device(idx, duration_s=0.5)
+            peak = AudioWorker._probe_device(idx, duration_s=0.3)
             if peak > SIGNAL_THRESHOLD:
                 print(f"[AudioWorker] Auto-detected working input: [{idx}] {name} (peak={peak:.6f})")
                 return idx
+
+        # If no active speech during probe, return top priority headset if available
+        if candidates and _priority_score(candidates[0]) == 0:
+            print(f"[AudioWorker] Selected preferred headset input: [{candidates[0][0]}] {candidates[0][1]}")
+            return candidates[0][0]
 
         return None
 
@@ -192,14 +209,30 @@ class AudioWorker:
                         else:
                             print("[AudioWorker] WARNING: No input device produced audio signal. Using system default.")
 
-                self._stream = sd.InputStream(
-                    device=selected_device,
-                    samplerate=self.SAMPLE_RATE,
-                    channels=1,
-                    dtype="float32",
-                    blocksize=self.BLOCK_SIZE,
-                    callback=self._audio_callback,
-                )
+                try:
+                    self._stream = sd.InputStream(
+                        device=selected_device,
+                        samplerate=self.SAMPLE_RATE,
+                        channels=1,
+                        dtype="float32",
+                        blocksize=self.BLOCK_SIZE,
+                        callback=self._audio_callback,
+                    )
+                except Exception as dev_err:
+                    if selected_device is not None:
+                        print(f"[AudioWorker] Failed opening device {selected_device} ({dev_err}). Falling back to default.")
+                        self._stream = sd.InputStream(
+                            device=None,
+                            samplerate=self.SAMPLE_RATE,
+                            channels=1,
+                            dtype="float32",
+                            blocksize=self.BLOCK_SIZE,
+                            callback=self._audio_callback,
+                        )
+                        selected_device = None
+                    else:
+                        raise
+
                 self._stream.start()
                 self._running = True
 

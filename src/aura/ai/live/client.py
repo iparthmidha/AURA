@@ -1,6 +1,7 @@
 """Gemini Live API client managing real-time bidirectional streaming, persistent sessions, and tool calling."""
 
 import asyncio
+import base64
 import logging
 import threading
 import time
@@ -11,6 +12,7 @@ from google.genai import types
 from aura.ai.live.config import (
     DEFAULT_LIVE_MODEL,
     DEFAULT_VOICE_NAME,
+    LOCKED_VOICE_NAME,
     AUDIO_INPUT_MIME_TYPE,
     GeminiLiveConfig,
 )
@@ -38,6 +40,8 @@ class GeminiLiveClient:
         on_close: Optional[Callable[[], None]] = None,
     ) -> None:
         self.config = config or GeminiLiveConfig()
+        if not getattr(self.config, "voice_name", None):
+            self.config.voice_name = LOCKED_VOICE_NAME
         self._api_key = api_key
         self.tools = tools
         self.on_session_ready = on_session_ready
@@ -110,15 +114,16 @@ class GeminiLiveClient:
                     self.on_error(err_msg)
                 return
 
-            self._client = genai.Client(api_key=api_key)
+            self._client = genai.Client(api_key=api_key, http_options={"api_version": "v1alpha"})
 
-            # Build LiveConnectConfig with audio output, voice, and tools
+            # Build LiveConnectConfig with audio output, locked voice (Aoede), and tools
+            voice_to_use = getattr(self.config, "voice_name", None) or LOCKED_VOICE_NAME
             live_config = types.LiveConnectConfig(
                 response_modalities=["AUDIO"],
                 speech_config=types.SpeechConfig(
                     voice_config=types.VoiceConfig(
                         prebuilt_voice_config=types.PrebuiltVoiceConfig(
-                            voice_name=self.config.voice_name
+                            voice_name=voice_to_use
                         )
                     )
                 ),
@@ -149,15 +154,32 @@ class GeminiLiveClient:
             else:
                 print("[GeminiLive] Registered functions (0): none")
 
-            print(f"[GeminiLive] Connecting to {self.config.model} (voice: {self.config.voice_name})...")
-            start_time = time.perf_counter()
+            # Connect to live context with automatic retry for transient handshake delays
+            max_attempts = 3
+            last_err = None
+            for attempt in range(1, max_attempts + 1):
+                try:
+                    with self._lock:
+                        if generation != self._generation:
+                            return
+                    print(f"[GeminiLive] Connecting to {self.config.model} (voice: {voice_to_use}) [attempt {attempt}/{max_attempts}]...")
+                    start_time = time.perf_counter()
 
-            # Connect to live context
-            self._session_ctx = self._client.aio.live.connect(
-                model=self.config.model,
-                config=live_config,
-            )
-            self._session = await self._session_ctx.__aenter__()
+                    self._session_ctx = self._client.aio.live.connect(
+                        model=self.config.model,
+                        config=live_config,
+                    )
+                    self._session = await self._session_ctx.__aenter__()
+                    elapsed = time.perf_counter() - start_time
+                    print(f"[GeminiLive] Live session connected in {elapsed:.2f}s.")
+                    break
+                except Exception as ex:
+                    last_err = ex
+                    if attempt < max_attempts:
+                        print(f"[GeminiLive] Handshake attempt {attempt} failed: {ex}. Retrying in 1.0s...")
+                        await asyncio.sleep(1.0)
+                    else:
+                        raise ex
 
             with self._lock:
                 if generation != self._generation:
@@ -165,9 +187,6 @@ class GeminiLiveClient:
                     await self._session_ctx.__aexit__(None, None, None)
                     return
                 self._is_connected = True
-
-            elapsed = time.perf_counter() - start_time
-            print(f"[GeminiLive] Live session connected in {elapsed:.2f}s.")
 
             if self.on_session_ready:
                 self.on_session_ready()
@@ -326,6 +345,30 @@ class GeminiLiveClient:
             await session.send_realtime_input(audio=blob)
         except Exception as e:
             logger.debug("Error sending audio chunk: %s", e)
+
+    def end_audio_stream(self) -> None:
+        """Signal to Gemini Live that the user's spoken utterance has finished."""
+        with self._lock:
+            if not self._is_connected or self._session is None or self._loop is None:
+                return
+            loop = self._loop
+            session = self._session
+
+        try:
+            asyncio.run_coroutine_threadsafe(
+                self._async_end_audio_stream(session), loop
+            )
+        except Exception as e:
+            logger.debug("Failed to dispatch end_audio_stream: %s", e)
+
+    async def _async_end_audio_stream(self, session) -> None:
+        """Asynchronously signal audio stream end and turn completion."""
+        try:
+            await session.send_realtime_input(audio_stream_end=True)
+            await session.send_client_content(turn_complete=True)
+            print("[GeminiLive] Signaled audio_stream_end and turn_complete to server.")
+        except Exception as e:
+            logger.debug("Error signaling audio stream end: %s", e)
 
     def send_text(self, text: str) -> None:
         """Send user text prompt to the active Live session."""

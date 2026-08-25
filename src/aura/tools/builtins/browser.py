@@ -1,32 +1,56 @@
-"""Tool definitions for semantic Playwright browser automation."""
+"""Tool definitions for native and semantic browser automation with Chrome profile isolation."""
 
 from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 from aura.tools.base import BaseTool, ToolCategory, RiskPolicy, ToolResult
 from aura.browser.controller import BrowserController
+from aura.browser.launcher import BrowserLauncher
+
+_default_launcher = BrowserLauncher()
 
 
 class BrowserOpenArgs(BaseModel):
-    url: str = Field(default="https://www.google.com", description="Initial URL to open in browser (http/https only)")
+    url: str = Field(
+        default="https://www.google.com",
+        description="Destination website alias (e.g. 'chatgpt', 'gmail', 'drive', 'youtube'), search query, or URL (http/https)",
+    )
+    profile: Optional[str] = Field(
+        default=None,
+        description="Google Chrome profile alias: 'personal', 'infinity', or 'college'. Defaults to 'personal' if unspecified.",
+    )
+    browser: Optional[str] = Field(
+        default=None,
+        description="Browser to open: 'chrome' (default) or 'edge' (only when explicitly requested by user).",
+    )
 
 
 class BrowserOpenTool(BaseTool):
-    """Launch or focus browser session and navigate to a URL."""
+    """Launch or focus browser session and navigate to a destination in the requested Chrome profile."""
 
-    def __init__(self, controller: Optional[BrowserController] = None) -> None:
+    def __init__(
+        self,
+        launcher: Optional[BrowserLauncher] = None,
+        controller: Optional[BrowserController] = None,
+    ) -> None:
         super().__init__(
             name="browser_open",
-            description="Open the browser and navigate to a starting web page.",
+            description="Open a website (e.g. ChatGPT, Gmail, Drive, YouTube) or URL in Google Chrome (Personal, Infinity, or College profile) or Edge.",
             args_model=BrowserOpenArgs,
             category=ToolCategory.READ,
             risk_policy=RiskPolicy.DIRECT_SAFE,
             requires_unlocked=True,
         )
+        self.launcher = launcher or _default_launcher
         self.controller = controller or BrowserController()
 
     def execute(self, args: BrowserOpenArgs, action_id: str) -> ToolResult:
-        success, msg, payload = self.controller.open_url(args.url)
+        success, msg, payload = self.launcher.open_target(
+            target=args.url,
+            profile=args.profile,
+            browser=args.browser,
+            reuse_window=True,
+        )
         return ToolResult(
             action_id=action_id,
             tool_name=self.name,
@@ -34,34 +58,56 @@ class BrowserOpenTool(BaseTool):
             verified=payload.get("verified", False),
             user_message=msg,
             payload=payload,
-            error_code=None if success else "BROWSER_OPEN_FAILED",
+            error_code=None if success else payload.get("error", "BROWSER_OPEN_FAILED"),
             error_message=None if success else msg,
         )
 
     def get_action_summary(self, args: BrowserOpenArgs) -> str:
-        return f"Open browser to '{args.url}'"
+        prof = f" in {args.profile.capitalize()} profile" if args.profile else ""
+        br = f" ({args.browser})" if args.browser else ""
+        return f"Open '{args.url}'{prof}{br}"
 
 
 class BrowserNavigateArgs(BaseModel):
-    url: str = Field(description="Target web URL to navigate to (must begin with http:// or https://)")
+    url: str = Field(
+        description="Target website alias (e.g. 'chatgpt', 'gmail', 'drive') or URL to navigate to"
+    )
+    profile: Optional[str] = Field(
+        default=None,
+        description="Google Chrome profile alias: 'personal', 'infinity', or 'college'. Defaults to active profile.",
+    )
+    browser: Optional[str] = Field(
+        default=None,
+        description="Browser: 'chrome' (default) or 'edge' (only when explicitly requested).",
+    )
 
 
 class BrowserNavigateTool(BaseTool):
-    """Navigate to a web URL in the active browser."""
+    """Navigate to a web URL or service in the active or requested browser profile."""
 
-    def __init__(self, controller: Optional[BrowserController] = None) -> None:
+    def __init__(
+        self,
+        launcher: Optional[BrowserLauncher] = None,
+        controller: Optional[BrowserController] = None,
+    ) -> None:
         super().__init__(
             name="browser_navigate",
-            description="Navigate the browser to a specific URL (http/https).",
+            description="Navigate the browser to a specific website or URL (http/https) in the requested profile.",
             args_model=BrowserNavigateArgs,
             category=ToolCategory.READ,
             risk_policy=RiskPolicy.DIRECT_SAFE,
             requires_unlocked=True,
         )
+        self.launcher = launcher or _default_launcher
         self.controller = controller or BrowserController()
 
     def execute(self, args: BrowserNavigateArgs, action_id: str) -> ToolResult:
-        success, msg, payload = self.controller.open_url(args.url)
+        success, msg, payload = self.launcher.open_target(
+            target=args.url,
+            profile=args.profile,
+            browser=args.browser,
+            reuse_window=True,
+        )
         return ToolResult(
             action_id=action_id,
             tool_name=self.name,
@@ -69,35 +115,55 @@ class BrowserNavigateTool(BaseTool):
             verified=payload.get("verified", False),
             user_message=msg,
             payload=payload,
-            error_code=None if success else "BROWSER_NAVIGATE_FAILED",
+            error_code=None if success else payload.get("error", "BROWSER_NAVIGATE_FAILED"),
             error_message=None if success else msg,
         )
 
     def get_action_summary(self, args: BrowserNavigateArgs) -> str:
-        return f"Navigate to '{args.url}'"
+        prof = f" in {args.profile.capitalize()}" if args.profile else ""
+        return f"Navigate to '{args.url}'{prof}"
 
 
 class BrowserSearchArgs(BaseModel):
     query: str = Field(description="Web search query")
     engine: str = Field(default="google", description="Search engine (defaults to google)")
+    profile: Optional[str] = Field(
+        default=None,
+        description="Google Chrome profile alias: 'personal', 'infinity', or 'college'.",
+    )
+    browser: Optional[str] = Field(
+        default=None,
+        description="Browser: 'chrome' (default) or 'edge' (only when explicitly requested).",
+    )
 
 
 class BrowserSearchTool(BaseTool):
-    """Perform a web search in the browser."""
+    """Perform a web search in Google Chrome or requested browser."""
 
-    def __init__(self, controller: Optional[BrowserController] = None) -> None:
+    def __init__(
+        self,
+        launcher: Optional[BrowserLauncher] = None,
+        controller: Optional[BrowserController] = None,
+    ) -> None:
         super().__init__(
             name="browser_search",
-            description="Perform a web search query on Google in the browser.",
+            description="Perform a web search query on Google in Google Chrome or requested profile.",
             args_model=BrowserSearchArgs,
             category=ToolCategory.READ,
             risk_policy=RiskPolicy.DIRECT_SAFE,
             requires_unlocked=True,
         )
+        self.launcher = launcher or _default_launcher
         self.controller = controller or BrowserController()
 
     def execute(self, args: BrowserSearchArgs, action_id: str) -> ToolResult:
-        success, msg, payload = self.controller.search(args.query, engine=args.engine)
+        search_target = f"search for {args.query}"
+        success, msg, payload = self.launcher.open_target(
+            target=search_target,
+            profile=args.profile,
+            browser=args.browser,
+            reuse_window=True,
+        )
         return ToolResult(
             action_id=action_id,
             tool_name=self.name,
@@ -105,12 +171,13 @@ class BrowserSearchTool(BaseTool):
             verified=payload.get("verified", False),
             user_message=msg,
             payload=payload,
-            error_code=None if success else "BROWSER_SEARCH_FAILED",
+            error_code=None if success else payload.get("error", "BROWSER_SEARCH_FAILED"),
             error_message=None if success else msg,
         )
 
     def get_action_summary(self, args: BrowserSearchArgs) -> str:
-        return f"Search for '{args.query}' on Google"
+        prof = f" in {args.profile.capitalize()}" if args.profile else ""
+        return f"Search for '{args.query}' on Google{prof}"
 
 
 class BrowserGetPageInfoArgs(BaseModel):

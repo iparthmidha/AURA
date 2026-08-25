@@ -35,6 +35,27 @@ hiddenimports = [
     "pywebrtc_audio",
     "onnxruntime",
     "numpy",
+    "base64",
+    # Google GenAI & AI Modules
+    "google.genai",
+    "google.genai.types",
+    "aura.ai",
+    "aura.ai.live",
+    "aura.ai.specialist",
+    # Browser & Profile Automation
+    "aura.browser",
+    "aura.browser.profiles",
+    "aura.browser.aliases",
+    "aura.browser.session_context",
+    "aura.browser.launcher",
+    "aura.browser.primitives",
+    "aura.browser.automation",
+    # V2 Daily-Work Workflows
+    "aura.workflow",
+    "aura.workflow.chatgpt",
+    "aura.workflow.gmail",
+    "aura.workflow.orchestrator",
+    "aura.tools.builtins.workflow",
     # SQLAlchemy & Alembic
     "sqlalchemy.dialects.sqlite",
     "sqlalchemy.dialects.sqlite.pysqlite",

@@ -31,7 +31,7 @@ class AuraStatusTool(BaseTool):
             "version": "0.1.0",
             "runtime": "Native Windows 11 Desktop Client",
             "intelligence_model": "gemini-3.1-flash-live-preview",
-            "voice": "Puck",
+            "voice": "Aoede",
             "state_architecture": "6-state Authoritative Engine",
             "tool_framework": "Stage 5 Safe Structured Tool Engine",
             "status": "Operational",

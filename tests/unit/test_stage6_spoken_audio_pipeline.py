@@ -132,10 +132,12 @@ def test_turn_complete_waits_for_playback_drain():
     speaker = MagicMock(spec=SpeakerPlayer)
     speaker.is_playing = True
     speaker.has_buffered_audio = True
+    worker = MagicMock()
 
     controller = AuraUIController(
         state_engine=state_engine,
         speaker_player=speaker,
+        audio_worker=worker,
     )
 
     # Turn complete arrives from server while audio is still actively playing
@@ -162,9 +164,11 @@ def test_local_vad_speech_start_does_not_self_interrupt_speaking():
     state_engine.transition_to(AuraState.SPEAKING, reason="Speaking")
 
     speaker = MagicMock(spec=SpeakerPlayer)
+    worker = MagicMock()
     controller = AuraUIController(
         state_engine=state_engine,
         speaker_player=speaker,
+        audio_worker=worker,
     )
 
     # Local VAD fires (acoustic echo from speakers)
@@ -184,9 +188,11 @@ def test_server_interrupted_flushes_speaker_and_transitions_listening():
     state_engine.transition_to(AuraState.SPEAKING, reason="Speaking")
 
     speaker = MagicMock(spec=SpeakerPlayer)
+    worker = MagicMock()
     controller = AuraUIController(
         state_engine=state_engine,
         speaker_player=speaker,
+        audio_worker=worker,
     )
 
     # Real barge-in detected by Gemini Live server

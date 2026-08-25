@@ -67,6 +67,17 @@ from aura.tools.builtins.reminders import (
     CancelReminderTool,
 )
 
+# Specialist Intelligence Delegation tool
+from aura.tools.builtins.specialist import ConsultSpecialistTool
+
+# Workflow and daily automation tools
+from aura.tools.builtins.workflow import (
+    ChatGPTWebTaskTool,
+    GmailComposeDraftTool,
+    GmailUpdateDraftTool,
+    GmailSendConfirmedTool,
+)
+
 __all__ = [
     # Stage 5
     "AuraStatusTool",
@@ -114,4 +125,12 @@ __all__ = [
     "CreateAlarmTool",
     "ListRemindersTool",
     "CancelReminderTool",
+    # Specialist Model Routing
+    "ConsultSpecialistTool",
+    # Workflow Tools
+    "ChatGPTWebTaskTool",
+    "GmailComposeDraftTool",
+    "GmailUpdateDraftTool",
+    "GmailSendConfirmedTool",
 ]
+

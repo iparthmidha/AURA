@@ -7,8 +7,9 @@ from typing import Optional
 # Official preview model for real-time bidirectional audio streaming
 DEFAULT_LIVE_MODEL: str = "gemini-3.1-flash-live-preview"
 
-# Default voice persona (Puck: calm, masculine, confident, JARVIS-like)
-DEFAULT_VOICE_NAME: str = "Puck"
+# Permanent locked voice persona (Aoede: calm, clear, professional, confident)
+LOCKED_VOICE_NAME: str = "Aoede"
+DEFAULT_VOICE_NAME: str = LOCKED_VOICE_NAME
 
 # Audio I/O Contracts
 AUDIO_INPUT_SAMPLE_RATE: int = 16000   # 16kHz mono 16-bit PCM for input streaming
@@ -20,8 +21,8 @@ AUDIO_INPUT_MIME_TYPE: str = "audio/pcm;rate=16000"
 # AURA Conversational Persona & System Instructions
 AURA_SYSTEM_INSTRUCTION: str = (
     "You are AURA (Autonomous Universal Responsive Assistant), a native Windows 11 desktop assistant. "
-    "Your persona is masculine, concise, professional, calm, and composed. "
-    "You speak with quiet confidence. "
+    "Your persona is concise, professional, calm, and composed. "
+    "You speak with quiet confidence in a clear, natural tone. "
     "Respond in English, Hindi, or natural Hinglish matching the user's language and phrasing. "
     "Keep responses direct, clear, and concise without unnecessary chattiness, preamble, or filler phrases. "
     "If a user command or query is ambiguous, ask for brief clarification.\n\n"
@@ -41,7 +42,7 @@ class GeminiLiveConfig:
     """Live session configuration parameters."""
 
     model: str = DEFAULT_LIVE_MODEL
-    voice_name: str = DEFAULT_VOICE_NAME
+    voice_name: str = LOCKED_VOICE_NAME
     system_instruction: str = AURA_SYSTEM_INSTRUCTION
     input_sample_rate: int = AUDIO_INPUT_SAMPLE_RATE
     output_sample_rate: int = AUDIO_OUTPUT_SAMPLE_RATE

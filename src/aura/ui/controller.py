@@ -4,7 +4,7 @@ import json
 import logging
 from typing import Any, Optional
 import numpy as np
-from PySide6.QtCore import QObject, Signal, Slot, Property
+from PySide6.QtCore import QObject, Signal, Slot, Property, QTimer
 from google.genai import types
 
 from aura.core.state import AuraState, StateEngine
@@ -24,6 +24,7 @@ from aura.persistence.audit import PersistentAuditSink
 from aura.settings.service import SettingsService
 from aura.memory.service import MemoryService
 from aura.reminders.service import ReminderService
+from aura.workflow.orchestrator import WorkflowOrchestrator
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +55,7 @@ class AuraUIController(QObject):
         permission_engine: Optional[PermissionEngine] = None,
         confirmation_engine: Optional[ConfirmationEngine] = None,
         tool_coordinator: Optional[ToolCoordinator] = None,
+        workflow_orchestrator: Optional[WorkflowOrchestrator] = None,
         audit_sink: Optional[AuditSink] = None,
         db_manager: Optional[DatabaseManager] = None,
         settings_service: Optional[SettingsService] = None,
@@ -85,18 +87,27 @@ class AuraUIController(QObject):
         )
         self._reminder.start()
 
+        # Confirmation Engine
+        self._confirmation_engine = confirmation_engine or ConfirmationEngine(
+            on_pending_changed=self._on_confirmation_pending_changed
+        )
+
         # Stage 5/7 Audit Sink
         self._audit_sink = audit_sink or PersistentAuditSink(db_manager=self._db)
 
-        # Stage 5/6/7 Tool Framework & Security Components
+        # Stage 5/6/7/V2 Tool Framework & Security Components
         self._tool_registry = tool_registry or create_default_tool_registry(
             db_manager=self._db,
             memory_service=self._memory,
             reminder_service=self._reminder,
+            confirmation_engine=self._confirmation_engine,
         )
         self._permission_engine = permission_engine or PermissionEngine()
-        self._confirmation_engine = confirmation_engine or ConfirmationEngine(
-            on_pending_changed=self._on_confirmation_pending_changed
+
+        # V2 Daily-Work Workflow Orchestrator
+        self._orchestrator = workflow_orchestrator or WorkflowOrchestrator(
+            confirmation_engine=self._confirmation_engine,
+            memory_service=self._memory,
         )
 
         # Confirmation State for UI
@@ -160,6 +171,12 @@ class AuraUIController(QObject):
 
         # Register state engine listener
         self._state_engine.add_listener(self._on_state_engine_changed)
+
+        # Processing watchdog timer (recovers to LISTENING if server drops turn)
+        self._processing_timeout_timer = QTimer(self)
+        self._processing_timeout_timer.setSingleShot(True)
+        self._processing_timeout_timer.setInterval(15000)  # 15 seconds
+        self._processing_timeout_timer.timeout.connect(self._on_processing_timeout)
 
     # --- QML Properties ---
 
@@ -285,6 +302,7 @@ class AuraUIController(QObject):
     @Slot()
     def deactivate(self) -> None:
         """Explicitly deactivate AURA into INACTIVE state."""
+        self._processing_timeout_timer.stop()
         self._model_turn_active = False
         self._server_turn_complete = False
         self._speaker_player.flush()
@@ -298,8 +316,10 @@ class AuraUIController(QObject):
     def emergencyStop(self) -> None:
         """Global Emergency Stop: aborts tools, flushes audio, resets to LISTENING."""
         print("[AuraUIController] Global Emergency Stop triggered!")
+        self._processing_timeout_timer.stop()
         self._model_turn_active = False
         self._server_turn_complete = False
+        self._orchestrator.cancel_all("Global Emergency Stop")
         self._confirmation_engine.cancel_pending("Global Emergency Stop")
         self._speaker_player.flush()
         if self._stt_client:
@@ -423,12 +443,15 @@ class AuraUIController(QObject):
         elif new_state == AuraState.SPEAKING:
             self._status_message = "Speaking..."
         elif new_state == AuraState.INACTIVE:
+            self._processing_timeout_timer.stop()
+            self._orchestrator.cancel_all("State became INACTIVE")
             self._audio_worker.stop()
             self._speaker_player.flush()
             if hasattr(self._speaker_player, "stop"):
                 self._speaker_player.stop()
             self._status_message = "Microphone and system actions isolated"
         elif new_state == AuraState.ERROR:
+            self._processing_timeout_timer.stop()
             self._audio_worker.stop()
             self._speaker_player.flush()
             self._status_message = f"Error: {reason}"
@@ -454,11 +477,13 @@ class AuraUIController(QObject):
 
     def _on_live_output_transcript(self, text: str) -> None:
         """Handle real-time model response text."""
+        self._processing_timeout_timer.stop()
         self._latest_response = text
         self.latestResponseChanged.emit()
 
     def _on_live_audio_chunk(self, pcm_bytes: bytes) -> None:
         """Queue native 24kHz PCM16 audio chunk from Gemini Live."""
+        self._processing_timeout_timer.stop()
         print(f"[AURA Audio] Speaker chunk queued: {len(pcm_bytes)} bytes")
         if hasattr(self._speaker_player, "play_chunk"):
             self._speaker_player.play_chunk(pcm_bytes)
@@ -475,6 +500,7 @@ class AuraUIController(QObject):
 
     def _on_live_turn_complete(self) -> None:
         """Gemini finished streaming turn output."""
+        self._processing_timeout_timer.stop()
         print("[AURA Live] Turn generation complete.")
         self._server_turn_complete = True
         if not self._speaker_player.has_buffered_audio:
@@ -488,6 +514,7 @@ class AuraUIController(QObject):
 
     def _on_live_interrupted(self) -> None:
         """Handle server-side barge-in interruption from Gemini Live."""
+        self._processing_timeout_timer.stop()
         print("[AuraUIController] Gemini Live interrupted by user. Flushing speaker.")
         self._model_turn_active = False
         self._server_turn_complete = False
@@ -500,6 +527,7 @@ class AuraUIController(QObject):
 
     async def _on_live_tool_call(self, tool_call: Any) -> list[types.FunctionResponse]:
         """Handle tool invocation request from Gemini Live."""
+        self._processing_timeout_timer.stop()
         if hasattr(tool_call, "function_calls"):
             calls = tool_call.function_calls
         elif isinstance(tool_call, list):
@@ -546,6 +574,7 @@ class AuraUIController(QObject):
                 self._state_engine.transition_to(
                     AuraState.PROCESSING, reason="Tool execution complete, awaiting model response"
                 )
+                self._processing_timeout_timer.start()
             except Exception as e:
                 logger.debug("Transition from EXECUTING to PROCESSING failed: %s", e)
 
@@ -553,6 +582,7 @@ class AuraUIController(QObject):
 
     def _on_live_error(self, error: Exception) -> None:
         """Handle Gemini Live error."""
+        self._processing_timeout_timer.stop()
         print(f"[AuraUIController] Gemini Live error: {error}")
         self._model_turn_active = False
         self._server_turn_complete = False
@@ -560,11 +590,25 @@ class AuraUIController(QObject):
 
     def _on_live_close(self) -> None:
         """Handle Gemini Live connection close."""
+        self._processing_timeout_timer.stop()
         print("[AuraUIController] Gemini Live connection closed.")
         self._model_turn_active = False
         self._server_turn_complete = False
         if self._state_engine.is_active and self._state_engine.current_state != AuraState.ERROR:
             self._state_engine.deactivate(reason="Live connection closed")
+
+    def _on_processing_timeout(self) -> None:
+        """Safety watchdog: recover to LISTENING if model doesn't respond within 15 seconds."""
+        if self._state_engine.current_state in (AuraState.PROCESSING, AuraState.EXECUTING):
+            print("[AuraUIController] Processing timeout: no model response received within 15s. Resetting to LISTENING.")
+            self._model_turn_active = False
+            self._server_turn_complete = False
+            try:
+                self._state_engine.transition_to(AuraState.LISTENING, reason="Processing timeout")
+            except Exception:
+                pass
+            self._status_message = "Listening..."
+            self.statusMessageChanged.emit()
 
     # --- Audio Worker Callbacks ---
 
@@ -584,12 +628,21 @@ class AuraUIController(QObject):
         self.speechDetectedChanged.emit()
 
         if self._state_engine.current_state == AuraState.LISTENING:
+            if not self._live_client.is_connected:
+                print("[AuraUIController] Speech ended but Live client not connected. Reconnecting...")
+                self._status_message = "Connecting to Gemini Live..."
+                self.statusMessageChanged.emit()
+                self._live_client.connect()
+                return
+
             self._model_turn_active = True
             self._server_turn_complete = False
             try:
                 self._state_engine.transition_to(
                     AuraState.PROCESSING, reason="Speech ended, awaiting model response"
                 )
+                self._processing_timeout_timer.start()
+                self._live_client.end_audio_stream()
             except Exception as e:
                 logger.debug("Transition to PROCESSING failed: %s", e)
 

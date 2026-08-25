@@ -13,7 +13,14 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "reminder_sound_enabled": True,
     "notification_preview_enabled": True,
     "launch_on_startup": False,
-    "voice_name": "Puck",
+    "voice_name": "Aoede",
+    "default_browser": "chrome",
+    "default_chrome_profile": "personal",
+    "chrome_profile_mappings": {
+        "personal": "Profile 2",
+        "infinity": "Default",
+        "college": "Profile 1",
+    },
 }
 
 

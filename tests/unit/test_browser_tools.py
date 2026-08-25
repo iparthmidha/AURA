@@ -54,32 +54,42 @@ def test_browser_controller_dangerous_actions():
 
 
 def test_browser_open_tool():
-    mock_ctrl = MagicMock()
-    mock_ctrl.open_url.return_value = (
+    mock_launcher = MagicMock()
+    mock_launcher.open_target.return_value = (
         True,
-        "Navigated to 'Google' (https://www.google.com).",
-        {"title": "Google", "url": "https://www.google.com", "verified": True},
+        "Opened 'Google' (https://www.google.com) in Google Chrome (Personal profile).",
+        {"title": "Google", "url": "https://www.google.com", "verified": True, "browser": "chrome", "profile": "personal"},
     )
-    tool = BrowserOpenTool(controller=mock_ctrl)
+    tool = BrowserOpenTool(launcher=mock_launcher)
 
     res = tool.execute(BrowserOpenArgs(url="https://www.google.com"), action_id="act-1")
     assert res.success is True
     assert res.verified is True
-    mock_ctrl.open_url.assert_called_once_with("https://www.google.com")
+    mock_launcher.open_target.assert_called_once_with(
+        target="https://www.google.com",
+        profile=None,
+        browser=None,
+        reuse_window=True,
+    )
 
 
 def test_browser_search_tool():
-    mock_ctrl = MagicMock()
-    mock_ctrl.search.return_value = (
+    mock_launcher = MagicMock()
+    mock_launcher.open_target.return_value = (
         True,
-        "Navigated to search results.",
-        {"title": "Search Results", "verified": True},
+        "Opened 'Search: Python documentation' in Google Chrome.",
+        {"title": "Search Results", "verified": True, "browser": "chrome"},
     )
-    tool = BrowserSearchTool(controller=mock_ctrl)
+    tool = BrowserSearchTool(launcher=mock_launcher)
 
     res = tool.execute(BrowserSearchArgs(query="Python documentation"), action_id="act-2")
     assert res.success is True
-    mock_ctrl.search.assert_called_once_with("Python documentation", engine="google")
+    mock_launcher.open_target.assert_called_once_with(
+        target="search for Python documentation",
+        profile=None,
+        browser=None,
+        reuse_window=True,
+    )
 
 
 def test_browser_click_tool():
