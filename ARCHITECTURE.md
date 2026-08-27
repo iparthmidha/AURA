@@ -969,11 +969,12 @@ The V1 implementation roadmap is structured as:
 * **Stage 1:** Project bootstrap, virtual environment, and pytest infrastructure. *(Complete)*
 * **Stage 2:** Native PySide6 / QML window shell, authoritative state engine, and WASAPI audio capture with Silero VAD. *(Complete)*
 * **Stage 3:** Primary Gemini cloud speech transcription (`gemini-3.7-flash`), Windows Credential Manager integration, and developer test CLIs. *(Complete)*
-* **Stage 4:** Gemini Live real-time bidirectional audio streaming session with streaming playback and interruptibility. *(Complete)*
+* **Stage 4:** Gemini Live real-time bidirectional audio streaming session (`gemini-3.1-flash-live-preview`) locked to `Aoede` voice with streaming playback and interruptibility. *(Complete)*
 * **Stage 5:** Safe structured tool & function-calling framework (Pydantic v2 schemas, permission gates, visible confirmation modals, Emergency STOP). *(Complete)*
 * **Stage 6:** Windows desktop automation (`open_application`, `focus_application`, `close_application`, `list_open_windows`, `get_active_window`, `type_text`, `press_key`), safe scoped filesystem tools (`find_files`, `get_file_info`, `open_file`, `reveal_in_file_explorer`, `create_folder`, `rename_file_or_folder`, `move_file_or_folder`), Playwright browser automation (`browser_open`, `browser_navigate`, `browser_search`, `browser_get_page_info`, `browser_click`, `browser_type`, `browser_press_enter`), and master audio volume controls (`get_volume`, `set_volume`, `mute_volume`). *(Complete)*
-* **Stage 7:** Screen understanding (task-scoped `mss` vision), structured semantic fact memory (SQLite/SQLAlchemy), and system settings.
-* **Stage 8:** End-to-end integration, performance polish, and Windows packaging/installer.
+* **Stage 7:** Structured semantic fact memory (SQLite / SQLAlchemy), secret redaction, persistent audit logs, reminders service, and system settings. *(Complete)*
+* **Stage 8:** End-to-end integration, single-instance mutex, session lock listener, frozen paths, and Windows packaging/installer (`aura.spec`, `installer.iss`). *(Complete)*
+* **AURA V2:** Visible daily-work assistant (Specialist router with `LIVE`/`FAST`/`QUALITY`/`DEEP`, Chrome profile discovery & window reuse, Zero-OpenAI-API ChatGPT web workflow, Zero-Google-API Gmail web compose with mandatory physical confirmation gate). *(Complete)*
 
 ---
 
@@ -1015,3 +1016,59 @@ This architectural specification explicitly does **NOT**:
 | **Emergency Stop reach** | PRD.md / AGENTS.md | **Enforced:** Broadcasts interrupt to all automation loops, workers, and audio queues. |
 | **Locked stack compliance** | TECH_STACK.md | **Enforced:** Python 3.12, PySide6/QML, `sounddevice`, `google-genai`, Pydantic v2, `pywinauto`, SQLite. |
 | **UI thread non-blocking guarantee** | AGENTS.md | **Enforced:** All cloud requests, I/O, DB, and automation tasks offloaded to worker threads. |
+| **Zero OpenAI API Dependency** | PRD.md / AGENTS.md | **Enforced:** ChatGPT workflow drives visible Chrome browser tab typing; no OpenAI SDK. |
+| **Zero Google Gmail API Dependency** | PRD.md / AGENTS.md | **Enforced:** Gmail workflow drives visible Chrome web compose; no Google Gmail SDK/OAuth. |
+| **Permanent Aoede Voice Lock** | AGENTS.md / TECH_STACK.md | **Enforced:** Locked to Aoede on initial connect, reconnect, and deactivate/reactivate. |
+
+---
+
+## 39. AURA V2 Daily-Work Assistant Architecture
+
+AURA V2 augments the voice-first desktop core with visible browser automation and deterministic multi-model routing:
+
+```
+                  ┌───────────────────────────────┐
+                  │    User Voice Interaction     │
+                  │   (Gemini Live: Flash 3.1)    │
+                  │    Locked Voice: 'Aoede'      │
+                  └──────────────┬────────────────┘
+                                 │
+                   Conversational Reasoning / Tools
+                                 │
+                                 ▼
+                  ┌───────────────────────────────┐
+                  │   Specialist Router (Gemini)  │
+                  ├───────────────────────────────┤
+                  │ LIVE:    Conversation & tools │
+                  │ FAST:    gemini-2.5-flash     │
+                  │ QUALITY: gemini-2.5-pro       │
+                  │ DEEP:    gemini-2.5-pro + rsn │
+                  └──────────────┬────────────────┘
+                                 │
+                                 ▼
+                  ┌───────────────────────────────┐
+                  │    Workflow Orchestrator      │
+                  └──────┬─────────────────┬──────┘
+                         │                 │
+                         ▼                 ▼
+          ┌────────────────────────┐    ┌────────────────────────┐
+          │   ChatGPT Web Workflow │    │   Gmail Web Workflow   │
+          ├────────────────────────┤    ├────────────────────────┤
+          │ • Zero OpenAI API      │    │ • Zero Google Gmail API│
+          │ • Focus Chrome Profile │    │ • Focus Chrome Profile │
+          │ • SendInput Keystrokes │    │ • Type Subject & Body  │
+          │ • Stream Wait & Read   │    │ • On-Screen Modal Gate │
+          └────────────────────────┘    └───────────┬────────────┘
+                                                    │
+                                                    ▼
+                                        ┌────────────────────────┐
+                                        │ Physical Button Click  │
+                                        │ (Spoken 'Yes' Rejected)│
+                                        └────────────────────────┘
+```
+
+### Key V2 Invariants:
+1. **Zero Cloud Web API Invariant:** Neither the OpenAI API nor the Google Gmail API are used for daily work execution. AURA operates the real web applications visibly in Google Chrome.
+2. **Profile Isolation & Discovery:** Real Chrome profiles (`Personal`, `Infinity`, `College`) are parsed directly from Chrome's `Local State` JSON metadata without inspecting passwords, cookies, or history.
+3. **Mandatory Physical Confirmation for Dispatch:** Final email dispatch via Gmail requires physical user click on the AURA desktop confirmation modal; voice confirmation is strictly rejected. Draft editing automatically invalidates prior confirmation tokens.
+4. **Emergency Stop Integration:** Emergency STOP halts browser keystrokes, cancels DOM streaming waits, and invalidates active task plans immediately.

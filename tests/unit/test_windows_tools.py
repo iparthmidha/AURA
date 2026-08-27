@@ -95,3 +95,8 @@ def test_press_key_tool_allowlist():
     res = tool.execute(PressKeyArgs(key="ENTER"), action_id="act-5")
     assert res.success is True
     mock_mgr.press_key.assert_called_once_with("ENTER")
+
+    # Lowercase & alias support
+    res2 = tool.execute(PressKeyArgs(key="esc"), action_id="act-6")
+    assert res2.success is True
+    mock_mgr.press_key.assert_called_with("esc")

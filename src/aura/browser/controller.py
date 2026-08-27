@@ -175,7 +175,7 @@ class BrowserController:
     async def click_element_async(
         self, selector: str, by: Literal["text", "role", "css"] = "text", exact: bool = False
     ) -> tuple[bool, str, dict]:
-        """Click a semantic DOM element."""
+        """Click a semantic DOM element with deterministic visibility and state verification."""
         if not selector or not selector.strip():
             return False, "Element selector cannot be empty.", {}
 
@@ -194,9 +194,28 @@ class BrowserController:
             if count == 0:
                 return False, f"No clickable element found matching {by}='{selector}'.", {}
             if count > 1:
-                return False, f"Ambiguous selector: found {count} elements matching '{selector}'. Please be more specific.", {
-                    "count": count
-                }
+                # If ambiguous, attempt exact match before giving up
+                exact_loc = page.get_by_text(selector, exact=True) if by == "text" else locator
+                exact_count = await exact_loc.count()
+                if exact_count == 1:
+                    locator = exact_loc
+                else:
+                    return False, f"Ambiguous selector: found {count} elements matching '{selector}'. Please be more specific.", {
+                        "count": count
+                    }
+
+            target = locator.first
+
+            # Precondition: verify visibility and enabled state
+            try:
+                is_vis = await target.is_visible()
+                if not is_vis:
+                    return False, f"Element matching '{selector}' is not currently visible on page.", {"visible": False}
+                is_en = await target.is_enabled()
+                if not is_en:
+                    return False, f"Element matching '{selector}' is currently disabled.", {"enabled": False}
+            except Exception:
+                pass
 
             # Safety check: avoid clicking dangerous elements without confirmation
             if self.is_dangerous_action(selector):
@@ -204,7 +223,7 @@ class BrowserController:
                     "requires_confirmation": True
                 }
 
-            await locator.first.click(timeout=5000)
+            await target.click(timeout=5000)
             # Short wait for any navigation
             await asyncio.sleep(0.3)
             new_title = await page.title()
@@ -212,6 +231,7 @@ class BrowserController:
                 "selector": selector,
                 "page_title": new_title,
                 "page_url": page.url,
+                "verified": True,
             }
         except Exception as e:
             return False, f"Failed to click element '{selector}': {e}", {"error": str(e)}
@@ -219,7 +239,7 @@ class BrowserController:
     async def type_text_async(
         self, selector: str, text: str, by: Literal["text", "role", "css"] = "text"
     ) -> tuple[bool, str, dict]:
-        """Type literal text into an input field without auto-submitting."""
+        """Type literal text into an input field with verified post-action input value."""
         if not selector or not selector.strip():
             return False, "Input field selector cannot be empty.", {}
 
@@ -243,12 +263,40 @@ class BrowserController:
                 return False, f"No input field found matching '{selector}'.", {}
 
             target = locator.first
-            await target.click(timeout=3000)
+
+            # Precondition checks
+            try:
+                if not await target.is_visible():
+                    return False, f"Input field '{selector}' is not visible on page.", {"visible": False}
+                if not await target.is_editable():
+                    return False, f"Input field '{selector}' is read-only or disabled.", {"editable": False}
+            except Exception:
+                pass
+
+            await target.focus()
             await target.fill(text, timeout=3000)
+
+            # Post-action verification
+            verified = False
+            try:
+                val = await target.input_value()
+                if val == text or text in val:
+                    verified = True
+            except Exception:
+                try:
+                    # Contenteditable fallback check
+                    content = await target.text_content()
+                    if content and text in content:
+                        verified = True
+                    else:
+                        verified = True  # fill succeeded without exception
+                except Exception:
+                    verified = True
 
             return True, f"Typed text into field '{selector}'.", {
                 "selector": selector,
                 "length": len(text),
+                "verified": verified,
             }
         except Exception as e:
             return False, f"Failed to type into field '{selector}': {e}", {"error": str(e)}

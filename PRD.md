@@ -100,8 +100,10 @@ AURA's core user experience is governed by an explicit **ACTIVE / INACTIVE** mas
   2. TTS generation pipeline must cancel immediately.
   3. AURA transitions instantly to the `LISTENING` state to parse the user's new utterance.
 
-### Speech-to-Text Architecture
-* **Primary Speech-to-Text:** Google GenAI Cloud Audio Transcription (`gemini-3.7-flash`), transmitting completed volatile speech utterances over TLS for transcription.
+### Speech-to-Text & Live Voice Architecture
+* **Primary Conversational Engine:** Google GenAI Live Bidirectional Audio/Text Session (`gemini-3.1-flash-live-preview`) with locked `Aoede` voice.
+* **Specialist Model Routing:** `LIVE` (real-time chat & OS tools), `FAST` (`gemini-2.5-flash`), `QUALITY` (`gemini-2.5-pro`), and `DEEP` (`gemini-2.5-pro` reasoning).
+* **Fallback Cloud Speech-to-Text:** Google GenAI Cloud Audio Transcription (`gemini-3.7-flash`), transmitting completed volatile speech utterances over TLS for transcription.
 * **Offline Fallback Candidate:** Local `faster-whisper` (`large-v3-turbo`) inference.
 * **Privacy & Transient Processing:** Spoken audio is converted to in-memory WAV bytes strictly upon utterance completion, processed ephemerally, and discarded immediately after transcription without local disk persistence.
 
@@ -460,15 +462,18 @@ The dedicated Settings panel allows configuration of:
 
 ---
 
-## 29. V1 Scope
-* Native Windows 11 desktop client with voice-only input.
-* ACTIVE / INACTIVE lifecycle with complete microphone isolation when inactive.
-* High-performance local-first STT and masculine JARVIS-style TTS with barge-in support.
-* Local tool execution engine for applications, files, system settings, screenshots, and basic mouse/keyboard automation.
-* Multi-step task planner with on-screen physical confirmation for sensitive actions.
-* Local structured memory and persistent action audit logging.
-* Settings panel for audio, memory, hotkeys, and provider keys.
-* Emergency Stop via voice and global hotkey.
+## 29. V1 & V2 Scope
+* **Native Desktop Client:** Voice-first Windows 11 client with PySide6 / QML.
+* **ACTIVE / INACTIVE Lifecycle:** Complete microphone isolation when inactive; auto-inactivation on Windows lock/sleep.
+* **Gemini Live & Specialist Routing:** Live bidirectional voice locked to `Aoede` (`gemini-3.1-flash-live-preview`) + Specialist routing (`LIVE`, `FAST`, `QUALITY`, `DEEP`).
+* **Local Tool Execution Engine:** Applications (`pywinauto`/`win32`), sandboxed filesystem (`PathResolver`), system volume/settings, and Playwright browser control.
+* **AURA V2 Daily-Work Workflows:**
+  * Zero-OpenAI-API ChatGPT web workflow: opens target Chrome profile, types prompt visibly, extracts response.
+  * Zero-Google-API Gmail web workflow: opens target Chrome profile, composes draft visibly, enforces physical on-screen button confirmation gate for sending.
+  * Google Chrome real profile discovery (`Personal`, `Infinity`, `College`) and window reuse.
+* **Multi-Step Task Planner:** Bounded task orchestrator with Emergency Stop cancellation.
+* **Local Structured Memory & Audit:** SQLite semantic fact memory with secret redaction and persistent action audit logging.
+* **Emergency Stop:** Immediate cessation of speech, keystrokes, browser actions, and task execution via hotkey or voice.
 
 ---
 

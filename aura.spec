@@ -13,8 +13,11 @@ src_root = project_root / "src"
 # 1. Collect required application assets
 datas = [
     (str(src_root / "aura" / "ui" / "qml"), "aura/ui/qml"),
+    (str(src_root / "aura" / "ui" / "qml"), "ui/qml"),
     (str(src_root / "aura" / "voice" / "assets"), "aura/voice/assets"),
+    (str(src_root / "aura" / "voice" / "assets"), "voice/assets"),
     (str(src_root / "aura" / "persistence" / "migrations"), "aura/persistence/migrations"),
+    (str(src_root / "aura" / "persistence" / "migrations"), "persistence/migrations"),
 ]
 
 # 2. Explicit hidden imports required at runtime

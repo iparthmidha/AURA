@@ -76,13 +76,19 @@ If a proposed implementation requires a technology that conflicts with `TECH_STA
 * **Policy:** Primary transcription utilizes Gemini cloud transcription; completed volatile speech utterances are transmitted over TLS for transcription. Offline fallback is retained for future offline capability but is not loaded during normal cloud operation.
 
 ### Primary Intelligence & Conversation Layer
-* **Primary Engine:** Google GenAI Cloud Models (`gemini-3.7-flash` / Gemini 2.5/3.x) via official `google-genai` SDK.
+* **Primary Live Conversational Engine:** Google GenAI Live Bidirectional Audio/Text Session (`gemini-3.1-flash-live-preview`) via official `google-genai` SDK.
+* **Specialist Reasoning Models:**
+  * `LIVE`: `gemini-3.1-flash-live-preview` (Conversational, device control, and tool calling).
+  * `FAST`: `gemini-2.5-flash` (Fast classification, lightweight rewriting, quick extraction).
+  * `QUALITY`: `gemini-2.5-pro` (High-quality email composition, professional writing, synthesis).
+  * `DEEP`: `gemini-2.5-pro` with dynamic thinking/reasoning (Complex analysis).
 * **Tool Calling Mechanism:** Native Gemini Function Calling mapped to local typed Pydantic tools.
 * **Grounding & Web Information:** Native Gemini Search Grounding where fresh online information is required.
 * **Offline Fallback Candidate:** `llama.cpp` / `llama-server` (optional future capability; not a required normal V1 dependency).
 
-### Text-to-Speech (TTS)
-* **Evaluation Strategy:** Evaluated pragmatically in Stage 4 across cloud audio, Qwen3-TTS, and Kokoro ONNX based on latency, acoustic quality, implementation simplicity, and reliability.
+### Text-to-Speech (TTS) & Spoken Voice
+* **Live Streaming Audio Engine:** Gemini Live native 24kHz PCM audio playback via `sounddevice` with instant barge-in flushing.
+* **Locked Voice:** `Aoede` (strictly locked across initial connect, reconnect, deactivate/reactivate, and error recovery).
 * **Persona:** Masculine, calm, JARVIS-like acoustic persona.
 
 ### Typed Schemas & Parameter Validation
@@ -119,10 +125,11 @@ If a proposed implementation requires a technology that conflicts with `TECH_STA
 ### Testing Framework
 * **Core Test Runner:** `pytest`.
 * **Qt UI Test Integration:** `pytest-qt`.
+* **Async Test Support:** `anyio`.
 
-### Packaging & Distribution (Future Milestone)
-* **Standalone Executable Builder:** PyInstaller.
-* **Windows Installer Generator:** Inno Setup.
+### Packaging & Distribution
+* **Standalone Executable Builder:** PyInstaller (portable single-directory distribution `dist/AURA/AURA.exe` with bundled QML assets, migrations, and ONNX models).
+* **Windows Installer Generator:** Inno Setup (`installer/AURA.iss`).
 
 ### Version Control
 * **VCS:** Git & GitHub.
@@ -131,21 +138,22 @@ If a proposed implementation requires a technology that conflicts with `TECH_STA
 
 ## 3. Five-Layer Architecture & Process Topology
 
-AURA organizes system responsibilities into five clean, decoupled layers without unnecessary microservices or redundant routing infrastructure:
+AURA organizes system responsibilities into five clean, decoupled layers:
 
 ```
  ┌─────────────────────────────────────────────────────────────────────────┐
  │ 1. INPUT LAYER                                                          │
- │    Microphone (sounddevice WASAPI) ──► Silero VAD / WebRTC              │
- │    ──► In-Memory PCM16 WAV ──► Gemini Cloud Transcription               │
+ │    Microphone (sounddevice WASAPI) ──► WebRTC AEC3/NS/AGC ──► Silero VAD │
+ │    ──► 16kHz Streaming PCM ──► Gemini Live WebSocket Session             │
  ├─────────────────────────────────────────────────────────────────────────┤
  │ 2. INTELLIGENCE LAYER                                                   │
- │    Gemini Cloud Brain (gemini-3.7-flash)                                │
- │    Conversational Reasoning │ Search Grounding │ Structured Tool Calls  │
+ │    Gemini Live (gemini-3.1-flash-live-preview)                           │
+ │    * Real-time Bidi Streaming   * Specialist Router (FAST/QUALITY/DEEP) │
+ │    * 43 Typed Tool Calls        * Native Search Grounding               │
  ├─────────────────────────────────────────────────────────────────────────┤
  │ 3. TOOL & EXECUTION LAYER (Local)                                       │
  │    Typed Pydantic Tools ──► Windows UIA (pywinauto/win32)               │
- │    ──► Browser (Playwright) ──► Files / System Operations               │
+ │    ──► Browser (Playwright Chrome Profiles) ──► Files / OS Operations   │
  ├─────────────────────────────────────────────────────────────────────────┤
  │ 4. SAFETY LAYER (Local)                                                 │
  │    Authoritative State Engine │ Physical On-Screen Confirmation Dialogs │

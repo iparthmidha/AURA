@@ -52,3 +52,6 @@ data/
 *.log
 *.db
 *.sqlite
+
+# Generated Knowledge Graphs & Local Analysis
+graphify-out/

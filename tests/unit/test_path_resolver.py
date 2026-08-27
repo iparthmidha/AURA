@@ -48,3 +48,11 @@ def test_path_resolver_empty_path():
     path, err = resolver.resolve_path("   ")
     assert path is None
     assert "cannot be empty" in err
+
+
+def test_path_resolver_quoted_path():
+    resolver = PathResolver()
+    path, err = resolver.resolve_path('"report.pdf"', default_scope="downloads")
+    assert err is None
+    assert path is not None
+    assert path.name == "report.pdf"

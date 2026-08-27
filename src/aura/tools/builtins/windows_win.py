@@ -105,8 +105,8 @@ class TypeTextTool(BaseTool):
 
 
 class PressKeyArgs(BaseModel):
-    key: SafeKeyName = Field(
-        description="Navigation key name to press: 'ENTER', 'ESCAPE', 'TAB', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'BACKSPACE', 'SPACE', 'PAGE_UP', 'PAGE_DOWN'"
+    key: str = Field(
+        description="Navigation key name to press: 'ENTER', 'RETURN', 'ESCAPE', 'ESC', 'TAB', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'BACKSPACE', 'DELETE', 'DEL', 'SPACE', 'HOME', 'END', 'PAGE_UP', 'PAGE_DOWN'"
     )
 
 

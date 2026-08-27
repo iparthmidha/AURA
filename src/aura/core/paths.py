@@ -57,17 +57,32 @@ def get_default_db_path() -> Path:
 def get_resource_path(relative_path: Union[str, Path]) -> Path:
     """Resolve an application asset path in both source development and PyInstaller frozen runtime."""
     rel = Path(relative_path)
-    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        # PyInstaller extraction/bundle root
-        bundle_root = Path(sys._MEIPASS)
-        # Check direct or nested in aura package
-        cand1 = bundle_root / rel
-        if cand1.exists():
-            return cand1
-        cand2 = bundle_root / "aura" / rel
-        if cand2.exists():
-            return cand2
-        return cand1
+    if getattr(sys, "frozen", False):
+        # 1. PyInstaller _MEIPASS extraction / _internal directory
+        if hasattr(sys, "_MEIPASS"):
+            bundle_root = Path(sys._MEIPASS)
+            for cand in (
+                bundle_root / rel,
+                bundle_root / "aura" / rel,
+                bundle_root / "src" / "aura" / rel,
+            ):
+                if cand.exists():
+                    return cand
+
+        # 2. Executable parent directory (one-directory distribution mode)
+        exe_dir = Path(sys.executable).parent
+        for cand in (
+            exe_dir / rel,
+            exe_dir / "aura" / rel,
+            exe_dir / "_internal" / rel,
+            exe_dir / "_internal" / "aura" / rel,
+            exe_dir / "_internal" / "src" / "aura" / rel,
+        ):
+            if cand.exists():
+                return cand
+
+        fallback = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent)) / rel
+        return fallback
 
     # Source development: relative to src/aura/ or project root
     src_aura_root = Path(__file__).resolve().parent.parent

@@ -45,6 +45,10 @@ class AuraUIController(QObject):
     reminderFired = Signal(str, str, str)
     reminderStateChanged = Signal()
 
+    # Internal Thread-Safe Timer Signals
+    _startProcessingTimerSignal = Signal()
+    _stopProcessingTimerSignal = Signal()
+
     def __init__(
         self,
         state_engine: StateEngine,
@@ -177,6 +181,16 @@ class AuraUIController(QObject):
         self._processing_timeout_timer.setSingleShot(True)
         self._processing_timeout_timer.setInterval(15000)  # 15 seconds
         self._processing_timeout_timer.timeout.connect(self._on_processing_timeout)
+        self._startProcessingTimerSignal.connect(self._processing_timeout_timer.start)
+        self._stopProcessingTimerSignal.connect(self._processing_timeout_timer.stop)
+
+    def _start_processing_timer(self) -> None:
+        """Thread-safely start processing watchdog timer via Qt queued signal."""
+        self._startProcessingTimerSignal.emit()
+
+    def _stop_processing_timer(self) -> None:
+        """Thread-safely stop processing watchdog timer via Qt queued signal."""
+        self._stopProcessingTimerSignal.emit()
 
     # --- QML Properties ---
 
@@ -261,6 +275,24 @@ class AuraUIController(QObject):
     def activeReminderType(self) -> str:
         return self._active_reminder_type
 
+    # --- Real Engine & Model Metadata ---
+
+    @Property(str, constant=True)
+    def activeModelName(self) -> str:
+        if hasattr(self, "_live_client") and hasattr(self._live_client, "config") and hasattr(self._live_client.config, "model"):
+            return str(self._live_client.config.model)
+        return "gemini-3.1-flash-live-preview"
+
+    @Property(str, constant=True)
+    def activeVoiceName(self) -> str:
+        if hasattr(self, "_live_client") and hasattr(self._live_client, "config") and hasattr(self._live_client.config, "voice_name"):
+            return str(self._live_client.config.voice_name)
+        return "Aoede"
+
+    @Property(str, constant=True)
+    def audioEngineInfo(self) -> str:
+        return "Silero VAD + WASAPI (16kHz)"
+
     # --- QML Slots ---
 
     @Slot()
@@ -302,7 +334,7 @@ class AuraUIController(QObject):
     @Slot()
     def deactivate(self) -> None:
         """Explicitly deactivate AURA into INACTIVE state."""
-        self._processing_timeout_timer.stop()
+        self._stop_processing_timer()
         self._model_turn_active = False
         self._server_turn_complete = False
         self._speaker_player.flush()
@@ -316,7 +348,7 @@ class AuraUIController(QObject):
     def emergencyStop(self) -> None:
         """Global Emergency Stop: aborts tools, flushes audio, resets to LISTENING."""
         print("[AuraUIController] Global Emergency Stop triggered!")
-        self._processing_timeout_timer.stop()
+        self._stop_processing_timer()
         self._model_turn_active = False
         self._server_turn_complete = False
         self._orchestrator.cancel_all("Global Emergency Stop")
@@ -443,7 +475,7 @@ class AuraUIController(QObject):
         elif new_state == AuraState.SPEAKING:
             self._status_message = "Speaking..."
         elif new_state == AuraState.INACTIVE:
-            self._processing_timeout_timer.stop()
+            self._stop_processing_timer()
             self._orchestrator.cancel_all("State became INACTIVE")
             self._audio_worker.stop()
             self._speaker_player.flush()
@@ -451,7 +483,7 @@ class AuraUIController(QObject):
                 self._speaker_player.stop()
             self._status_message = "Microphone and system actions isolated"
         elif new_state == AuraState.ERROR:
-            self._processing_timeout_timer.stop()
+            self._stop_processing_timer()
             self._audio_worker.stop()
             self._speaker_player.flush()
             self._status_message = f"Error: {reason}"
@@ -477,13 +509,13 @@ class AuraUIController(QObject):
 
     def _on_live_output_transcript(self, text: str) -> None:
         """Handle real-time model response text."""
-        self._processing_timeout_timer.stop()
+        self._stop_processing_timer()
         self._latest_response = text
         self.latestResponseChanged.emit()
 
     def _on_live_audio_chunk(self, pcm_bytes: bytes) -> None:
         """Queue native 24kHz PCM16 audio chunk from Gemini Live."""
-        self._processing_timeout_timer.stop()
+        self._stop_processing_timer()
         print(f"[AURA Audio] Speaker chunk queued: {len(pcm_bytes)} bytes")
         if hasattr(self._speaker_player, "play_chunk"):
             self._speaker_player.play_chunk(pcm_bytes)
@@ -500,7 +532,7 @@ class AuraUIController(QObject):
 
     def _on_live_turn_complete(self) -> None:
         """Gemini finished streaming turn output."""
-        self._processing_timeout_timer.stop()
+        self._stop_processing_timer()
         print("[AURA Live] Turn generation complete.")
         self._server_turn_complete = True
         if not self._speaker_player.has_buffered_audio:
@@ -514,7 +546,7 @@ class AuraUIController(QObject):
 
     def _on_live_interrupted(self) -> None:
         """Handle server-side barge-in interruption from Gemini Live."""
-        self._processing_timeout_timer.stop()
+        self._stop_processing_timer()
         print("[AuraUIController] Gemini Live interrupted by user. Flushing speaker.")
         self._model_turn_active = False
         self._server_turn_complete = False
@@ -527,7 +559,7 @@ class AuraUIController(QObject):
 
     async def _on_live_tool_call(self, tool_call: Any) -> list[types.FunctionResponse]:
         """Handle tool invocation request from Gemini Live."""
-        self._processing_timeout_timer.stop()
+        self._stop_processing_timer()
         if hasattr(tool_call, "function_calls"):
             calls = tool_call.function_calls
         elif isinstance(tool_call, list):
@@ -574,7 +606,7 @@ class AuraUIController(QObject):
                 self._state_engine.transition_to(
                     AuraState.PROCESSING, reason="Tool execution complete, awaiting model response"
                 )
-                self._processing_timeout_timer.start()
+                self._start_processing_timer()
             except Exception as e:
                 logger.debug("Transition from EXECUTING to PROCESSING failed: %s", e)
 
@@ -582,7 +614,7 @@ class AuraUIController(QObject):
 
     def _on_live_error(self, error: Exception) -> None:
         """Handle Gemini Live error."""
-        self._processing_timeout_timer.stop()
+        self._stop_processing_timer()
         print(f"[AuraUIController] Gemini Live error: {error}")
         self._model_turn_active = False
         self._server_turn_complete = False
@@ -590,7 +622,7 @@ class AuraUIController(QObject):
 
     def _on_live_close(self) -> None:
         """Handle Gemini Live connection close."""
-        self._processing_timeout_timer.stop()
+        self._stop_processing_timer()
         print("[AuraUIController] Gemini Live connection closed.")
         self._model_turn_active = False
         self._server_turn_complete = False
@@ -613,8 +645,12 @@ class AuraUIController(QObject):
     # --- Audio Worker Callbacks ---
 
     def _on_worker_audio_chunk(self, pcm_bytes: bytes) -> None:
-        """Stream mic PCM16 chunk to Gemini Live."""
-        if self._state_engine.is_active:
+        """Stream mic PCM16 chunk to Gemini Live with turn-state awareness."""
+        if not self._state_engine.is_active:
+            return
+        state = self._state_engine.current_state
+        # Stream audio during LISTENING, during SPEAKING (for barge-in), or when active speech is detected
+        if state in (AuraState.LISTENING, AuraState.SPEAKING) or self._speech_detected:
             self._live_client.send_audio(pcm_bytes)
 
     def _on_worker_speech_started(self) -> None:
@@ -641,7 +677,7 @@ class AuraUIController(QObject):
                 self._state_engine.transition_to(
                     AuraState.PROCESSING, reason="Speech ended, awaiting model response"
                 )
-                self._processing_timeout_timer.start()
+                self._start_processing_timer()
                 self._live_client.end_audio_stream()
             except Exception as e:
                 logger.debug("Transition to PROCESSING failed: %s", e)

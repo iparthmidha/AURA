@@ -1,5 +1,6 @@
 """Application lifecycle management: safe launching, window focus, and graceful closure."""
 
+import logging
 import os
 import subprocess
 import time
@@ -11,6 +12,8 @@ import win32gui
 import win32process
 
 from aura.windows.resolver import AppResolver, ResolvedApp
+
+logger = logging.getLogger(__name__)
 
 
 class ApplicationManager:
@@ -101,9 +104,16 @@ class ApplicationManager:
         # Verify launch within 3 seconds
         t0 = time.perf_counter()
         launched = False
+        launched_hwnd: Optional[int] = None
         while time.perf_counter() - t0 < 3.0:
-            time.sleep(0.2)
-            if self.is_app_running(app) or self.find_windows_for_app(app):
+            time.sleep(0.15)
+            hwnds = self.find_windows_for_app(app)
+            if hwnds:
+                launched = True
+                launched_hwnd = hwnds[0]
+                self.focus_window(launched_hwnd)
+                break
+            if self.is_app_running(app):
                 launched = True
                 break
 
@@ -112,6 +122,7 @@ class ApplicationManager:
                 "application": app.name,
                 "launched": True,
                 "process_names": app.process_names,
+                "hwnd": launched_hwnd,
             }
         else:
             return True, f"Launched command for {app.name} (verification timed out).", {
@@ -121,7 +132,7 @@ class ApplicationManager:
             }
 
     def focus_app(self, app_name: str) -> tuple[bool, str, dict]:
-        """Bring the application's main window to the foreground."""
+        """Bring the application's main window to the foreground with verified focus."""
         app, err, candidates = self.resolver.resolve(app_name)
         if app is None:
             return False, err or f"Could not resolve '{app_name}'", {"candidates": candidates}
@@ -133,15 +144,16 @@ class ApplicationManager:
         hwnd = hwnds[0]
         focused = self.focus_window(hwnd)
         if focused:
-            return True, f"Focused {app.name} window.", {"application": app.name, "hwnd": hwnd}
-        return False, f"Failed to focus window for {app.name}.", {"application": app.name, "hwnd": hwnd}
+            return True, f"Focused {app.name} window.", {"application": app.name, "hwnd": hwnd, "verified": True}
+        return False, f"Failed to focus window for {app.name}.", {"application": app.name, "hwnd": hwnd, "verified": False}
 
-    def focus_window(self, hwnd: int) -> bool:
-        """Helper to bring specific window handle to foreground with thread input attachment."""
+    def focus_window(self, hwnd: int, timeout: float = 0.35) -> bool:
+        """Bring specific window handle to foreground with thread attachment and verified status."""
         if not hwnd or not win32gui.IsWindow(hwnd):
             return False
 
         try:
+            # 1. Restore if minimized, otherwise ensure shown
             if win32gui.IsIconic(hwnd):
                 win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
             else:
@@ -155,37 +167,62 @@ class ApplicationManager:
             user32 = ctypes.windll.user32
             cur_thread = win32api.GetCurrentThreadId()
             fore_thread, _ = win32process.GetWindowThreadProcessId(fore_hwnd) if fore_hwnd else (0, 0)
-            target_thread, _ = win32process.GetWindowThreadProcessId(hwnd)
+            target_thread, target_pid = win32process.GetWindowThreadProcessId(hwnd)
 
-            # Attach thread inputs
+            # 2. Attach thread inputs for foreground control transfer
             attached = False
             if fore_thread and fore_thread != target_thread:
                 user32.AttachThreadInput(fore_thread, target_thread, True)
                 user32.AttachThreadInput(cur_thread, target_thread, True)
                 attached = True
 
-            # Unlock foreground lock
+            # 3. Simulate Menu key to release foreground lock
             user32.keybd_event(win32con.VK_MENU, 0, 0, 0)
             user32.keybd_event(win32con.VK_MENU, 0, win32con.KEYEVENTF_KEYUP, 0)
 
             try:
-                user32.AllowSetForegroundWindow(-1)
+                user32.SetForegroundWindow(hwnd)
+                win32gui.BringWindowToTop(hwnd)
+                user32.SetFocus(hwnd)
+                user32.SetActiveWindow(hwnd)
+                user32.SwitchToThisWindow(hwnd, True)
             except Exception:
                 pass
 
-            user32.SetForegroundWindow(hwnd)
-            win32gui.BringWindowToTop(hwnd)
-            user32.SetFocus(hwnd)
-            user32.SetActiveWindow(hwnd)
-            user32.SwitchToThisWindow(hwnd, True)
-
             if attached:
-                user32.AttachThreadInput(fore_thread, target_thread, False)
-                user32.AttachThreadInput(cur_thread, target_thread, False)
+                try:
+                    user32.AttachThreadInput(fore_thread, target_thread, False)
+                    user32.AttachThreadInput(cur_thread, target_thread, False)
+                except Exception:
+                    pass
 
-            time.sleep(0.05)
-            return True
-        except Exception:
+            # 4. Bounded verification polling loop
+            start_time = time.perf_counter()
+            while time.perf_counter() - start_time < timeout:
+                curr_fore = win32gui.GetForegroundWindow()
+                if curr_fore == hwnd:
+                    return True
+                # Check if focused window belongs to target process
+                if curr_fore:
+                    _, curr_pid = win32process.GetWindowThreadProcessId(curr_fore)
+                    if curr_pid == target_pid:
+                        return True
+                time.sleep(0.03)
+                # Retry set foreground once during wait
+                user32.SetForegroundWindow(hwnd)
+
+            # Final check
+            curr_fore = win32gui.GetForegroundWindow()
+            if curr_fore == hwnd:
+                return True
+            if curr_fore:
+                _, curr_pid = win32process.GetWindowThreadProcessId(curr_fore)
+                if curr_pid == target_pid:
+                    return True
+
+            return False
+        except Exception as e:
+            logger.debug("[ApplicationManager] focus_window error: %s", e)
             return False
 
     def close_app(self, app_name: str) -> tuple[bool, str, dict]:

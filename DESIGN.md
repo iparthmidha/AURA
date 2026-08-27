@@ -560,3 +560,29 @@ The structural breakpoints that matter for agents: 1440px (content lock), 1068px
 - Dark-mode counterparts for store and accessories utility cards were not surfaced on the analyzed pages; the system documented is the daytime/light-dominant variant Apple ships by default.
 - Atmospheric photography (environment page mountain vista) is a content asset, not a design token; the documented `{component.environment-quote-card}` describes the structural surface only.
 - The exact backdrop-filter blur radius on `{component.sub-nav-frosted}` and `{component.floating-sticky-bar}` is platform-dependent; production CSS uses `saturate(180%) blur(20px)` as a typical baseline but the value isn't formalized as a token.
+
+---
+
+## AURA Windows 11 Native Cyber-Neural Desktop Design System
+
+The active AURA desktop client implements a native Windows 11 Cyber-Neural interface defined in `src/aura/ui/qml/CyberTheme.qml`, `GlassCard.qml`, `NeuralVisualizer.qml`, `WaveformStrip.qml`, and `Main.qml`:
+
+### Surface & Atmosphere Tokens
+- **Deep Void Base:** `#050505` (translucent dark canvas)
+- **Glass Hierarchy:** `surfaceLowest: #0E0E0E`, `surfaceLow: #1C1B1B`, `surfaceContainer: #201F1F`, `surfaceHigh: #2A2A2A`, `surfaceHighest: #353534`
+- **HUD Hairline Borders:** `hudBorder: #1AFFFFFF` (10% white), `hudBorderMedium: #26FFFFFF` (15% white), `hudBorderBright: #40FFFFFF` (25% white)
+
+### Luminous Accent Palette
+- **Primary Cyan:** `#8AEBFF` (interactive active highlights, `cyanGlow: #6622D3EE`)
+- **Secondary Purple:** `#DDB7FF` (neural processing pulses, `purpleGlow: #66DDB7FF`)
+- **Tertiary Pink:** `#FFD0E3` (specialist reasoning states, `pinkGlow: #66FFD0E3`)
+- **Emerald Green:** `#00FF9D` (listening & active audio signals, `greenGlow: #6600FF9D`)
+- **Amber Warning:** `#F59E0B` (safety prompts & unconfirmed states)
+- **Signal Red:** `#FFB4AB` / `#93000A` (Emergency Stop & irreversible confirmation barriers)
+
+### Desktop Components
+1. **`Main.qml`**: Central responsive desktop HUD hosting state pill indicators, telemetry readouts (latency, FPS, volume), action history feed, and modal confirmation overlay.
+2. **`NeuralVisualizer.qml`**: Dynamic multi-node canvas rendering neural pulses, orbital nodes, and particle physics corresponding to state machine transitions (`LISTENING`, `PROCESSING`, `EXECUTING`, `SPEAKING`).
+3. **`WaveformStrip.qml`**: Real-time 64-band audio waveform strip visualizing RMS energy and frequency dynamics during live voice capture.
+4. **`GlassCard.qml`**: Reusable frosted glass container with subtle 1px luminous border gradient and corner radius tokens (`radiusSm: 4`, `radiusMd: 8`, `radiusLg: 12`, `radiusXl: 16`).
+5. **Physical Confirmation Modal**: Dedicated on-screen dialog card requiring physical mouse click to approve sensitive operations. Spoken confirmation is strictly rejected.

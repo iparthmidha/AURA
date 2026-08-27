@@ -102,6 +102,55 @@ class AppResolver:
             "process_names": ["Taskmgr.exe"],
             "window_titles": ["Task Manager"],
         },
+        "word": {
+            "name": "Microsoft Word",
+            "aliases": ["word", "winword", "microsoft word", "ms word"],
+            "command": "WINWORD.EXE",
+            "process_names": ["WINWORD.EXE", "winword.exe"],
+            "window_titles": ["Word", "Microsoft Word"],
+        },
+        "excel": {
+            "name": "Microsoft Excel",
+            "aliases": ["excel", "microsoft excel", "ms excel", "spreadsheet"],
+            "command": "EXCEL.EXE",
+            "process_names": ["EXCEL.EXE", "excel.exe"],
+            "window_titles": ["Excel", "Microsoft Excel"],
+        },
+        "powerpoint": {
+            "name": "Microsoft PowerPoint",
+            "aliases": ["powerpoint", "ppt", "microsoft powerpoint", "ms powerpoint"],
+            "command": "POWERPNT.EXE",
+            "process_names": ["POWERPNT.EXE", "powerpnt.exe"],
+            "window_titles": ["PowerPoint", "Microsoft PowerPoint"],
+        },
+        "spotify": {
+            "name": "Spotify",
+            "aliases": ["spotify", "music player"],
+            "command": "Spotify.exe",
+            "process_names": ["Spotify.exe", "spotify.exe"],
+            "window_titles": ["Spotify", "Spotify Free", "Spotify Premium"],
+        },
+        "slack": {
+            "name": "Slack",
+            "aliases": ["slack"],
+            "command": "slack.exe",
+            "process_names": ["slack.exe", "Slack.exe"],
+            "window_titles": ["Slack"],
+        },
+        "discord": {
+            "name": "Discord",
+            "aliases": ["discord"],
+            "command": "Discord.exe",
+            "process_names": ["Discord.exe", "discord.exe"],
+            "window_titles": ["Discord"],
+        },
+        "snipping_tool": {
+            "name": "Snipping Tool",
+            "aliases": ["snipping tool", "snip", "screen snip", "snippingtool"],
+            "command": "SnippingTool.exe",
+            "process_names": ["SnippingTool.exe", "ScreenClippingHost.exe"],
+            "window_titles": ["Snipping Tool", "Snip & Sketch"],
+        },
     }
 
     def __init__(self, extra_catalog: Optional[dict[str, dict]] = None) -> None:

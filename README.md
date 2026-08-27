@@ -18,14 +18,14 @@
 [![Python - 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![Gemini - Live AI](https://img.shields.io/badge/Gemini_Live-gemini--3.1--flash--live-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev)
 [![UI - PySide6 / Qt6](https://img.shields.io/badge/UI-PySide6_%2F_Qt6-41CD52?style=for-the-badge&logo=qt&logoColor=white)](https://qt.io)
-[![Tests - 248 Passed](https://img.shields.io/badge/Tests-248%20Passed%20(100%25)-success?style=for-the-badge&logo=pytest&logoColor=white)](#-testing)
+[![Tests - 262 Passed](https://img.shields.io/badge/Tests-262%20Passed%20(100%25)-success?style=for-the-badge&logo=pytest&logoColor=white)](#-testing--verification)
 
 <br/>
 
 [![Voice - English | Hindi | Hinglish](https://img.shields.io/badge/Voice-English_%7C_Hindi_%7C_Hinglish-000000?style=flat-square&logo=googletranslate&logoColor=white)](#-real-time-voice-core)
 [![Voice Lock - Aoede](https://img.shields.io/badge/Voice_Lock-Aoede-blueviolet?style=flat-square)](#-fixed-voice--specialist-routing)
 [![Safety - Physical Confirmation Gated](https://img.shields.io/badge/Safety-Physical_Confirmation_Gated-critical?style=flat-square&logo=securityscorecard&logoColor=white)](#-physical-confirmation-gate)
-[![Automation - Zero OpenAI / Google APIs](https://img.shields.io/badge/Automation-Zero_OpenAI_%2F_Google_APIs-black?style=flat-square)](#-visible-computer-use--web-workflows-v2)
+[![Automation - 43 Typed Tools](https://img.shields.io/badge/Automation-43_Typed_Tools-informational?style=flat-square)](#-what-can-aura-do)
 [![Build - Portable Release](https://img.shields.io/badge/Build-Portable_AURA.exe-2ea44f?style=flat-square&logo=windows&logoColor=white)](#-portable-windows-build)
 
 <br/>
@@ -493,29 +493,33 @@ uv run pytest -v
 ```text
 ============================= test session starts =============================
 platform win32 -- Python 3.12.10, pytest-9.1.1, PySide6 6.11.2
-collected 248 items
+collected 262 items
 
-tests\unit\test_app_resolver.py .......                                  [  2%]
+tests\unit\test_app_resolver.py ........                                 [  3%]
 tests\unit\test_audio_device_detection.py ......                         [  5%]
-tests\unit\test_browser_aliases.py ....                                  [ 10%]
-tests\unit\test_browser_launcher.py .....                                [ 12%]
-tests\unit\test_chatgpt_workflow.py ..                                   [ 16%]
-tests\unit\test_chrome_profiles.py .....                                 [ 18%]
+tests\unit\test_browser_aliases.py ....                                  [  9%]
+tests\unit\test_browser_launcher.py .....                                [ 11%]
+tests\unit\test_browser_tools.py .....                                   [ 13%]
+tests\unit\test_chatgpt_workflow.py ..                                   [ 15%]
+tests\unit\test_chrome_profiles.py .....                                 [ 17%]
 tests\unit\test_confirmation_engine.py ....                              [ 19%]
-tests\unit\test_gmail_workflow.py ...                                    [ 26%]
-tests\unit\test_live_client.py ......                                    [ 33%]
-tests\unit\test_live_controller_lifecycle.py .........                   [ 37%]
-tests\unit\test_memory_service.py .....                                  [ 40%]
-tests\unit\test_permission_engine.py .......                             [ 46%]
-tests\unit\test_reminder_service.py ....                                 [ 49%]
-tests\unit\test_specialist_router.py ......                              [ 57%]
-tests\unit\test_stage6_security.py ....                                  [ 60%]
-tests\unit\test_stage6_spoken_audio_pipeline.py ........                 [ 63%]
+tests\unit\test_gmail_workflow.py ...                                    [ 25%]
+tests\unit\test_keyboard_typing.py ...........                           [ 30%]
+tests\unit\test_live_client.py ......                                    [ 32%]
+tests\unit\test_live_controller_lifecycle.py .........                   [ 36%]
+tests\unit\test_memory_service.py .....                                  [ 39%]
+tests\unit\test_permission_engine.py .......                             [ 45%]
+tests\unit\test_reliability_hardening.py ..........                      [ 50%]
+tests\unit\test_reminder_service.py ....                                 [ 52%]
+tests\unit\test_specialist_router.py ......                              [ 59%]
+tests\unit\test_stage6_security.py ....                                  [ 62%]
+tests\unit\test_stage6_spoken_audio_pipeline.py ........                 [ 65%]
 tests\unit\test_v2_security.py .....                                     [ 91%]
 tests\unit\test_voice_consistency.py .....                               [ 93%]
+tests\unit\test_windows_tools.py .......                                 [ 98%]
 tests\unit\test_workflow_orchestrator.py .....                           [100%]
 
-======================= 248 passed in 135.41s (0:02:15) =======================
+===================== 262 passed in 61.23s (0:01:01) =====================
 ```
 
 ---

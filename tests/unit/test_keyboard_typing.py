@@ -167,3 +167,23 @@ def test_press_key_allowlist_and_rejection():
         success, msg, _ = km.press_key(dangerous)
         assert success is False
         assert "not in the allowlist" in msg
+
+
+def test_press_key_aliases_and_case_insensitivity():
+    """Verify key aliases (esc, return, del, home, end, pgdn) and case-insensitivity work smoothly."""
+    km = KeyboardManager()
+    with patch("ctypes.windll.user32.SendInput", return_value=2):
+        for alias in ("esc", "return", "del", "delete", "home", "end", "back", "pgdn", "page-down", "PAGE_UP", "spacebar", "ins"):
+            success, msg, payload = km.press_key(alias)
+            assert success is True, f"Expected alias '{alias}' to succeed"
+            assert "key" in payload
+
+
+def test_send_unicode_string_newlines_and_tabs():
+    """Verify newlines and tabs generate appropriate virtual key inputs."""
+    km = KeyboardManager()
+    with patch("ctypes.windll.user32.SendInput", side_effect=lambda n, *args: n) as mock_send:
+        # "a\nb\t" -> 'a' (2 inputs), '\n' (2 inputs for VK_RETURN), 'b' (2 inputs), '\t' (2 inputs for VK_TAB)
+        res = km._send_unicode_string("a\nb\t")
+        assert res is True
+        assert mock_send.called

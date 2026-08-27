@@ -58,3 +58,12 @@ def test_app_resolver_unknown_application():
     assert app is None
     assert "Unknown application" in err
     assert len(candidates) > 0
+
+
+def test_app_resolver_extended_apps():
+    resolver = AppResolver()
+    for name, expected in [("word", "Microsoft Word"), ("excel", "Microsoft Excel"), ("spotify", "Spotify"), ("discord", "Discord"), ("slack", "Slack")]:
+        app, err, _ = resolver.resolve(name)
+        assert err is None
+        assert app is not None
+        assert app.name == expected

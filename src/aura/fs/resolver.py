@@ -61,7 +61,7 @@ class PathResolver:
         if not raw_path or not raw_path.strip():
             return None, "File path cannot be empty."
 
-        clean = raw_path.strip()
+        clean = raw_path.strip().strip('"\'')
 
         # Check for path traversal tricks
         if ".." in clean.split("\\") or ".." in clean.split("/"):

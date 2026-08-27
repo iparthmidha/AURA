@@ -61,6 +61,7 @@ def main() -> int:
         on_quit()
         return 1
 
+    engine.addImportPath(str(qml_file.parent.resolve()))
     engine.load(str(qml_file.resolve()))
 
     if not engine.rootObjects():

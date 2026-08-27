@@ -72,30 +72,60 @@ class INPUT(ctypes.Structure):
 
 SAFE_VK_MAP = {
     "ENTER": 0x0D,      # VK_RETURN
+    "RETURN": 0x0D,     # VK_RETURN alias
     "ESCAPE": 0x1B,     # VK_ESCAPE
+    "ESC": 0x1B,        # VK_ESCAPE alias
     "TAB": 0x09,        # VK_TAB
     "UP": 0x26,         # VK_UP
     "DOWN": 0x28,       # VK_DOWN
     "LEFT": 0x25,       # VK_LEFT
     "RIGHT": 0x27,      # VK_RIGHT
     "BACKSPACE": 0x08,  # VK_BACK
+    "BACK": 0x08,       # VK_BACK alias
+    "BKSP": 0x08,       # VK_BACK alias
+    "DELETE": 0x2E,     # VK_DELETE
+    "DEL": 0x2E,        # VK_DELETE alias
     "SPACE": 0x20,      # VK_SPACE
+    "SPACEBAR": 0x20,   # VK_SPACE alias
+    "HOME": 0x24,       # VK_HOME
+    "END": 0x23,        # VK_END
     "PAGE_UP": 0x21,    # VK_PRIOR
+    "PAGEUP": 0x21,     # VK_PRIOR alias
+    "PGUP": 0x21,       # VK_PRIOR alias
     "PAGE_DOWN": 0x22,  # VK_NEXT
+    "PAGEDOWN": 0x22,   # VK_NEXT alias
+    "PGDN": 0x22,       # VK_NEXT alias
+    "INSERT": 0x2D,     # VK_INSERT
+    "INS": 0x2D,        # VK_INSERT alias
 }
 
 SafeKeyName = Literal[
     "ENTER",
+    "RETURN",
     "ESCAPE",
+    "ESC",
     "TAB",
     "UP",
     "DOWN",
     "LEFT",
     "RIGHT",
     "BACKSPACE",
+    "BACK",
+    "BKSP",
+    "DELETE",
+    "DEL",
     "SPACE",
+    "SPACEBAR",
+    "HOME",
+    "END",
     "PAGE_UP",
+    "PAGEUP",
+    "PGUP",
     "PAGE_DOWN",
+    "PAGEDOWN",
+    "PGDN",
+    "INSERT",
+    "INS",
 ]
 
 
@@ -134,8 +164,21 @@ class KeyboardManager:
         except Exception:
             return False
 
+    def is_window_responsive(self, hwnd: int) -> bool:
+        """Check whether the target window message loop is responsive and not hung."""
+        if not hwnd:
+            return False
+        try:
+            user32 = ctypes.windll.user32
+            if hasattr(user32, "IsHungAppWindow"):
+                if user32.IsHungAppWindow(hwnd):
+                    return False
+            return True
+        except Exception:
+            return True
+
     def type_text(self, text: str, target_app: Optional[str] = None) -> tuple[bool, str, dict]:
-        """Type literal Unicode text into the active or targeted application window without auto-submitting."""
+        """Type literal Unicode text into the active or targeted application window with deterministic focus verification."""
         if not text:
             return False, "Text to type cannot be empty.", {}
 
@@ -163,7 +206,21 @@ class KeyboardManager:
             target_hwnd = hwnds[0]
             print(f"[AURA Typing] Window resolved=true (HWND: {target_hwnd})")
 
-            focused = self.app_manager.focus_window(target_hwnd)
+            # Check if target window is responsive
+            if not self.is_window_responsive(target_hwnd):
+                return False, f"Target application '{target_app}' is not responding.", {
+                    "target_app": target_app,
+                    "responsive": False,
+                }
+
+            # Bounded retry focus acquisition (up to 3 attempts)
+            focused = False
+            for attempt in range(1, 4):
+                focused = self.app_manager.focus_window(target_hwnd)
+                if focused:
+                    break
+                time.sleep(0.05)
+
             if not focused:
                 print(f"[AURA Typing] Foreground=false (Failed to focus {target_app})")
                 return False, f"Could not bring target application '{target_app}' to the foreground.", {
@@ -172,9 +229,33 @@ class KeyboardManager:
                     "foreground": False,
                 }
             print(f"[AURA Typing] Foreground=true ({target_app})")
-            time.sleep(0.1)
+            time.sleep(0.08)
         else:
             target_hwnd = win32gui.GetForegroundWindow()
+            # If foreground window is AURA's own UI or invalid, attempt to find topmost user app
+            if target_hwnd:
+                try:
+                    title = win32gui.GetWindowText(target_hwnd) or ""
+                    cls_name = win32gui.GetClassName(target_hwnd) or ""
+                    if "AURA" in title or "Qt" in cls_name:
+                        fallback_hwnds: list[int] = []
+                        def enum_fallback(h, extra):
+                            if win32gui.IsWindowVisible(h) and not win32gui.IsIconic(h):
+                                t = win32gui.GetWindowText(h) or ""
+                                c = win32gui.GetClassName(h) or ""
+                                if t and "AURA" not in t and "Qt" not in c and t not in ["Program Manager", "Default IME", "MSCTFIME UI", "Windows Shell Experience Host"]:
+                                    extra.append(h)
+                            return True
+                        win32gui.EnumWindows(enum_fallback, fallback_hwnds)
+                        if fallback_hwnds:
+                            target_hwnd = fallback_hwnds[0]
+                            focused = self.app_manager.focus_window(target_hwnd)
+                            if not focused:
+                                return False, "Could not switch focus away from AURA to the target application.", {"foreground": False}
+                            time.sleep(0.05)
+                except Exception:
+                    pass
+
             if target_hwnd:
                 print(f"[AURA Typing] Window resolved=true (Active HWND: {target_hwnd})")
                 print(f"[AURA Typing] Foreground=true")
@@ -192,7 +273,7 @@ class KeyboardManager:
                 "error_code": "PROTECTED_FIELD_REJECTED",
             }
 
-        # 3. Inject literal Unicode characters via SendInput
+        # 3. Inject literal Unicode characters via SendInput (single dispatch, no blind duplicate typing)
         print(f"[AURA Typing] Injection started (Chars: {len(text)})")
         try:
             success = self._send_unicode_string(text, target_hwnd=target_hwnd)
@@ -215,43 +296,81 @@ class KeyboardManager:
             "length": len(text),
             "target_app": target_app or "active_window",
             "verified": verified,
+            "hwnd": target_hwnd,
         }
 
     def _send_unicode_string(self, text: str, target_hwnd: Optional[int] = None) -> bool:
-        """Send literal UTF-16 code points to the foreground input queue or target window."""
-        inputs = []
-        for ch in text:
-            code = ord(ch)
-            if code > 0xFFFF:
-                # UTF-16 surrogate pair
-                code -= 0x10000
-                high = 0xD800 + (code >> 10)
-                low = 0xDC00 + (code & 0x3FF)
-                for surrogate in (high, low):
-                    inp_down = INPUT(
-                        type=INPUT_KEYBOARD,
-                        u=_INPUT_UNION(ki=KEYBDINPUT(wVk=0, wScan=surrogate, dwFlags=KEYEVENTF_UNICODE, time=0, dwExtraInfo=0)),
-                    )
-                    inp_up = INPUT(
-                        type=INPUT_KEYBOARD,
-                        u=_INPUT_UNION(ki=KEYBDINPUT(wVk=0, wScan=surrogate, dwFlags=KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, time=0, dwExtraInfo=0)),
-                    )
-                    inputs.extend([inp_down, inp_up])
-            else:
+        """Send literal UTF-16 code points, newlines, and tabs to the foreground input queue with safe chunking."""
+        # Normalize line endings
+        normalized_text = text.replace("\r\n", "\n").replace("\r", "\n")
+
+        inputs: list[INPUT] = []
+        for ch in normalized_text:
+            if ch == "\n":
+                # Send standard VK_RETURN key event
                 inp_down = INPUT(
                     type=INPUT_KEYBOARD,
-                    u=_INPUT_UNION(ki=KEYBDINPUT(wVk=0, wScan=code, dwFlags=KEYEVENTF_UNICODE, time=0, dwExtraInfo=0)),
+                    u=_INPUT_UNION(ki=KEYBDINPUT(wVk=win32con.VK_RETURN, wScan=0, dwFlags=0, time=0, dwExtraInfo=0)),
                 )
                 inp_up = INPUT(
                     type=INPUT_KEYBOARD,
-                    u=_INPUT_UNION(ki=KEYBDINPUT(wVk=0, wScan=code, dwFlags=KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, time=0, dwExtraInfo=0)),
+                    u=_INPUT_UNION(ki=KEYBDINPUT(wVk=win32con.VK_RETURN, wScan=0, dwFlags=KEYEVENTF_KEYUP, time=0, dwExtraInfo=0)),
                 )
                 inputs.extend([inp_down, inp_up])
+            elif ch == "\t":
+                # Send standard VK_TAB key event
+                inp_down = INPUT(
+                    type=INPUT_KEYBOARD,
+                    u=_INPUT_UNION(ki=KEYBDINPUT(wVk=win32con.VK_TAB, wScan=0, dwFlags=0, time=0, dwExtraInfo=0)),
+                )
+                inp_up = INPUT(
+                    type=INPUT_KEYBOARD,
+                    u=_INPUT_UNION(ki=KEYBDINPUT(wVk=win32con.VK_TAB, wScan=0, dwFlags=KEYEVENTF_KEYUP, time=0, dwExtraInfo=0)),
+                )
+                inputs.extend([inp_down, inp_up])
+            else:
+                code = ord(ch)
+                if code > 0xFFFF:
+                    # UTF-16 surrogate pair
+                    code -= 0x10000
+                    high = 0xD800 + (code >> 10)
+                    low = 0xDC00 + (code & 0x3FF)
+                    for surrogate in (high, low):
+                        inp_down = INPUT(
+                            type=INPUT_KEYBOARD,
+                            u=_INPUT_UNION(ki=KEYBDINPUT(wVk=0, wScan=surrogate, dwFlags=KEYEVENTF_UNICODE, time=0, dwExtraInfo=0)),
+                        )
+                        inp_up = INPUT(
+                            type=INPUT_KEYBOARD,
+                            u=_INPUT_UNION(ki=KEYBDINPUT(wVk=0, wScan=surrogate, dwFlags=KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, time=0, dwExtraInfo=0)),
+                        )
+                        inputs.extend([inp_down, inp_up])
+                else:
+                    inp_down = INPUT(
+                        type=INPUT_KEYBOARD,
+                        u=_INPUT_UNION(ki=KEYBDINPUT(wVk=0, wScan=code, dwFlags=KEYEVENTF_UNICODE, time=0, dwExtraInfo=0)),
+                    )
+                    inp_up = INPUT(
+                        type=INPUT_KEYBOARD,
+                        u=_INPUT_UNION(ki=KEYBDINPUT(wVk=0, wScan=code, dwFlags=KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, time=0, dwExtraInfo=0)),
+                    )
+                    inputs.extend([inp_down, inp_up])
 
-        n_inputs = len(inputs)
-        arr = (INPUT * n_inputs)(*inputs)
-        sent = ctypes.windll.user32.SendInput(n_inputs, arr, ctypes.sizeof(INPUT))
-        if sent == n_inputs:
+        # Send in manageable chunks to prevent Windows message buffer overflow
+        chunk_size = 60
+        all_sent = True
+        for i in range(0, len(inputs), chunk_size):
+            chunk = inputs[i : i + chunk_size]
+            n_chunk = len(chunk)
+            arr = (INPUT * n_chunk)(*chunk)
+            sent = ctypes.windll.user32.SendInput(n_chunk, arr, ctypes.sizeof(INPUT))
+            if sent != n_chunk:
+                all_sent = False
+                break
+            if len(inputs) > chunk_size:
+                time.sleep(0.008)
+
+        if all_sent:
             return True
 
         # Fallback: PostMessage WM_CHAR to target window / child edit controls
@@ -268,14 +387,18 @@ class KeyboardManager:
                 pass
 
             dest_hwnd = child_hwnds[0] if child_hwnds else target_hwnd
-            for ch in text:
-                win32gui.PostMessage(dest_hwnd, win32con.WM_CHAR, ord(ch), 0)
+            for ch in normalized_text:
+                if ch == "\n":
+                    win32gui.PostMessage(dest_hwnd, win32con.WM_KEYDOWN, win32con.VK_RETURN, 0)
+                    win32gui.PostMessage(dest_hwnd, win32con.WM_KEYUP, win32con.VK_RETURN, 0)
+                else:
+                    win32gui.PostMessage(dest_hwnd, win32con.WM_CHAR, ord(ch), 0)
             return True
 
         return False
 
     def _verify_text_in_window(self, hwnd: int, text: str) -> bool:
-        """Inspect window or child edit controls to verify text insertion."""
+        """Inspect window, child controls, or UI Automation elements to verify text insertion."""
         if not hwnd or not win32gui.IsWindow(hwnd):
             return False
 
@@ -298,18 +421,37 @@ class KeyboardManager:
                 return True
 
             win32gui.EnumChildWindows(hwnd, enum_child, None)
-            return found
+            if found:
+                return True
+
+            # 3. UI Automation element value inspection
+            try:
+                from pywinauto.uia_element_info import UIAElementInfo
+                elem = UIAElementInfo(hwnd)
+                val = getattr(elem, "value", None) or getattr(elem, "name", None) or ""
+                if text in str(val):
+                    return True
+            except Exception:
+                pass
+
+            return False
         except Exception:
             return False
 
     def press_key(self, key_name: str) -> tuple[bool, str, dict]:
-        """Press an explicitly allowlisted safe navigation key."""
-        clean_key = key_name.strip().upper()
+        """Press an explicitly allowlisted safe navigation key with alias normalization."""
+        import re
+        clean_key = re.sub(r"[\s\-_]+", "_", key_name.strip()).upper()
         if clean_key not in SAFE_VK_MAP:
-            allowed = list(SAFE_VK_MAP.keys())
-            return False, f"Key '{key_name}' is not in the allowlist. Allowed keys: {', '.join(allowed)}", {
-                "allowed_keys": allowed
-            }
+            # Try without underscores (e.g. PAGEUP -> PAGE_UP)
+            no_under = clean_key.replace("_", "")
+            if no_under in SAFE_VK_MAP:
+                clean_key = no_under
+            else:
+                allowed = ["ENTER", "RETURN", "ESCAPE", "ESC", "TAB", "UP", "DOWN", "LEFT", "RIGHT", "BACKSPACE", "DELETE", "SPACE", "HOME", "END", "PAGE_UP", "PAGE_DOWN"]
+                return False, f"Key '{key_name}' is not in the allowlist. Allowed keys: {', '.join(allowed)}", {
+                    "allowed_keys": allowed
+                }
 
         vk = SAFE_VK_MAP[clean_key]
         inp_down = INPUT(
